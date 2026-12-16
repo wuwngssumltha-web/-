@@ -2,36 +2,28 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   BarChart3,
-  Car,
-  CloudFog,
   Globe,
   Info,
-  LayoutDashboard,
   Leaf,
   LogOut,
   Map as MapIcon,
   RefreshCw,
   Smartphone,
-  Thermometer,
   X,
 } from 'lucide-react';
-import { AirQualityView } from './components/AirQualityView.tsx';
 import { AuthView } from './components/AuthView.tsx';
-import { DashboardView } from './components/DashboardView.tsx';
 import { LiveClock } from './components/LiveClock.tsx';
 import { OfflineIndicator } from './components/PWAInstallButton.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { SmartMapView } from './components/SmartMapView.tsx';
-import { SmartTrafficView } from './components/SmartTrafficView.tsx';
 import { StatisticsView } from './components/StatisticsView.tsx';
-import { TemperatureView } from './components/TemperatureView.tsx';
 import {
   buildEnrichedLocations,
   fetchLiveAmbientTelemetry,
   type AmbientTelemetry,
 } from './lib/chalong-live.ts';
 import { auth, authFetch, getMemorySessionToken, logOutAll } from './lib/firebase.ts';
-import type { DashboardPayload, MapLocation, NavTab, UserProfile } from './types.ts';
+import type { MapLocation, NavTab, UserProfile } from './types.ts';
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -47,10 +39,6 @@ export default function App() {
     humidity: 72,
   });
   const [clockTick, setClockTick] = useState(0);
-
-  const [dashboardData, setDashboardData] = useState<DashboardPayload | null>(null);
-  const [dashboardLoading, setDashboardLoading] = useState(false);
-  const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   const [refreshingAll, setRefreshingAll] = useState(false);
   const [showGmapsModal, setShowGmapsModal] = useState(false);
@@ -115,29 +103,14 @@ export default function App() {
     setClockTick((c) => c + 1);
   }, []);
 
-  const loadDashboard = useCallback(async (forceSync = false) => {
-    setDashboardLoading(true);
-    setDashboardError(null);
-    try {
-      if (forceSync) {
-        await authFetch('/api/telemetry/sync', { method: 'POST' });
-      }
-      const res = await authFetch('/api/dashboard');
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'ไม่สามารถโหลดข้อมูล Dashboard ได้');
-      setDashboardData(data);
-    } catch (err) {
-      setDashboardError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการโหลดข้อมูล');
-    } finally {
-      setDashboardLoading(false);
-    }
-  }, []);
-
   const refreshAllLiveTelemetry = useCallback(
     async (notify = true) => {
       setRefreshingAll(true);
       try {
-        await Promise.all([loadDashboard(notify), loadStationsAndAmbient()]);
+        if (notify) {
+          await authFetch('/api/telemetry/sync', { method: 'POST' }).catch(() => null);
+        }
+        await loadStationsAndAmbient();
         if (notify) {
           showToast('อัปเดตข้อมูลจราจร ฝุ่น PM₂.₅/₁₀ อุณหภูมิ และก๊าซมลพิษเวลาจริงแล้ว');
         }
@@ -145,7 +118,7 @@ export default function App() {
         setRefreshingAll(false);
       }
     },
-    [loadDashboard, loadStationsAndAmbient, showToast],
+    [loadStationsAndAmbient, showToast],
   );
 
   useEffect(() => {
@@ -166,7 +139,6 @@ export default function App() {
   const handleLogout = async () => {
     await logOutAll();
     setUser(null);
-    setDashboardData(null);
     setActiveTab('map');
     showToast('ออกจากระบบเรียบร้อยแล้ว');
   };
@@ -217,8 +189,6 @@ export default function App() {
       </>
     );
   }
-
-  const isOverviewGroup = ['dashboard', 'traffic', 'air', 'temperature'].includes(activeTab);
 
   return (
     <div className="flex flex-col h-[100dvh] w-full overflow-hidden bg-slate-50 text-slate-900">
@@ -306,35 +276,6 @@ export default function App() {
         </main>
       ) : (
         <main className="flex-1 w-full overflow-y-auto bg-slate-50 p-3 sm:p-5">
-          {isOverviewGroup && (
-            <div className="max-w-5xl mx-auto mb-4 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-              {[
-                { id: 'dashboard' as NavTab, label: 'ภาพรวม ต.ฉลอง (6 การ์ด)', icon: LayoutDashboard },
-                { id: 'traffic' as NavTab, label: 'จราจร AI & CCTV', icon: Car },
-                { id: 'air' as NavTab, label: 'คุณภาพอากาศ & CO₂', icon: CloudFog },
-                { id: 'temperature' as NavTab, label: 'อุณหภูมิ & สภาพอากาศ', icon: Thermometer },
-              ].map((sub) => {
-                const Icon = sub.icon;
-                const active = activeTab === sub.id;
-                return (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => setActiveTab(sub.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition ${
-                      active
-                        ? 'bg-[#07281e] text-white shadow'
-                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{sub.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
           {activeTab === 'statistics' && (
             <StatisticsView
               liveLocations={enrichedLocations}
@@ -346,36 +287,6 @@ export default function App() {
               }}
               onNotify={showToast}
             />
-          )}
-
-          {activeTab === 'dashboard' && (
-            <div className="max-w-5xl mx-auto">
-              <DashboardView
-                data={dashboardData}
-                loading={dashboardLoading}
-                error={dashboardError}
-                onRefresh={() => loadDashboard(true)}
-                onNavigate={navigateTo}
-              />
-            </div>
-          )}
-
-          {activeTab === 'traffic' && (
-            <div className="max-w-5xl mx-auto">
-              <SmartTrafficView />
-            </div>
-          )}
-
-          {activeTab === 'air' && (
-            <div className="max-w-5xl mx-auto">
-              <AirQualityView />
-            </div>
-          )}
-
-          {activeTab === 'temperature' && (
-            <div className="max-w-5xl mx-auto">
-              <TemperatureView />
-            </div>
           )}
 
           {activeTab === 'profile' && (
@@ -400,12 +311,6 @@ export default function App() {
             label: 'สถิติ & ก๊าซมลพิษ',
             icon: BarChart3,
             active: activeTab === 'statistics',
-          },
-          {
-            id: 'dashboard' as NavTab,
-            label: 'ภาพรวม & AI',
-            icon: LayoutDashboard,
-            active: isOverviewGroup,
           },
           {
             id: 'profile' as NavTab,
