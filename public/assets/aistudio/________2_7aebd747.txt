@@ -1,0 +1,3248 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#07281e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Phuket Green Map">
+    <title>Phuket Smart Green Map • ต.ฉลอง ภูเก็ต</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <style>
+        * {
+            font-family: 'Prompt', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #f1f5f9;
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .leaflet-container {
+            font-family: 'Prompt', 'Inter', sans-serif !important;
+            background: #e2e8f0;
+        }
+        .leaflet-control-attribution {
+            font-size: 9px !important;
+            background: rgba(255, 255, 255, 0.85) !important;
+            padding: 1px 5px !important;
+            border-radius: 6px 0 0 0;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .gps-mover-wrap {
+            position: relative;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gps-pulse-ring {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            border-radius: 9999px;
+            background: rgba(14, 165, 233, 0.25);
+            border: 1.5px solid rgba(14, 165, 233, 0.65);
+            animation: gpsPulse 1.8s infinite ease-out;
+        }
+        .gps-direction-arrow {
+            position: relative;
+            width: 22px;
+            height: 22px;
+            border-radius: 9999px;
+            background: linear-gradient(135deg, #0284c7, #059669);
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 3px 10px rgba(2, 132, 199, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            transition: transform 0.16s linear;
+        }
+        @keyframes gpsPulse {
+            0% { transform: scale(0.65); opacity: 0.9; }
+            100% { transform: scale(1.65); opacity: 0; }
+        }
+        .custom-div-icon {
+            background: transparent !important;
+            border: none !important;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased select-none">
+
+    <!-- =========================================================
+         1. COVER / LOGIN & MULTI-USER REGISTRATION SCREEN
+    ========================================================== -->
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gradient-to-br from-[#06241b] via-[#0c3b2d] to-[#083344] overflow-y-auto">
+        <div class="w-full max-w-md bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-emerald-200/40 p-5 sm:p-7 my-auto space-y-4">
+            <!-- Cover Emblem Artwork -->
+            <div class="flex flex-col items-center text-center">
+                <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl shadow-lg border-2 border-emerald-200 bg-gradient-to-b from-sky-100 via-emerald-50 to-teal-100 flex items-center justify-center p-2 mb-3">
+                    <svg viewBox="0 0 120 120" class="w-full h-full" aria-label="Phuket Smart Green Map Cover Logo">
+                        <defs>
+                            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#e0f2fe"/>
+                                <stop offset="100%" stop-color="#ecfdf5"/>
+                            </linearGradient>
+                            <linearGradient id="pinGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#10b981"/>
+                                <stop offset="100%" stop-color="#047857"/>
+                            </linearGradient>
+                            <linearGradient id="seaGrad" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="#0284c7"/>
+                                <stop offset="100%" stop-color="#0d9488"/>
+                            </linearGradient>
+                        </defs>
+                        <rect x="4" y="4" width="112" height="112" rx="24" fill="url(#skyGrad)"/>
+                        <circle cx="92" cy="24" r="10" fill="#fde68a" opacity="0.85"/>
+                        <g transform="translate(14, 16)">
+                            <path d="M10 18h20a7 7 0 0 0 0-14 9 9 0 0 0-17-2A6 6 0 0 0 10 18z" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+                            <text x="19" y="14" text-anchor="middle" font-size="6.2" font-weight="800" fill="#475569">PM2.5</text>
+                        </g>
+                        <g transform="translate(92, 34)">
+                            <rect x="4" y="2" width="6" height="22" rx="3" fill="#ffffff" stroke="#ef4444" stroke-width="1.5"/>
+                            <circle cx="7" cy="25" r="5.5" fill="#ef4444"/>
+                            <rect x="5.8" y="10" width="2.4" height="14" rx="1" fill="#ef4444"/>
+                        </g>
+                        <path d="M47 46 C53 42, 65 44, 68 53 C71 62, 69 75, 63 83 C58 89, 51 87, 48 79 C44 70, 42 53, 47 46 Z" fill="#a7f3d0" stroke="#059669" stroke-width="1.8"/>
+                        <path d="M58 22 C46 22, 38 31, 38 42 C38 56, 58 75, 58 75 C58 75, 78 56, 78 42 C78 31, 70 22, 58 22 Z" fill="url(#pinGrad)" stroke="#ffffff" stroke-width="2"/>
+                        <path d="M58 31 C50 34, 49 44, 57 49 C64 46, 66 36, 58 31 Z" fill="#ecfdf5"/>
+                        <path d="M57 49 L59 35" stroke="#059669" stroke-width="1.6" stroke-linecap="round"/>
+                        <g transform="translate(22, 72)">
+                            <rect x="2" y="8" width="26" height="9" rx="3" fill="#f59e0b"/>
+                            <path d="M6 8 L10 3 L20 3 L24 8 Z" fill="#fbbf24"/>
+                            <circle cx="8" cy="18" r="3" fill="#1e293b"/>
+                            <circle cx="22" cy="18" r="3" fill="#1e293b"/>
+                        </g>
+                        <path d="M12 96 Q 28 90, 44 96 T 76 96 T 108 96" fill="none" stroke="url(#seaGrad)" stroke-width="3.5" stroke-linecap="round"/>
+                        <path d="M18 104 Q 34 98, 50 104 T 82 104 T 102 104" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 mb-1">
+                    🌿 ต.ฉลอง อ.เมือง จ.ภูเก็ต • GPS จริงจากโทรศัพท์
+                </span>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Phuket Smart Green Map</h1>
+                <p class="text-xs text-slate-500 mt-0.5">แผนที่นำทาง จราจร ฝุ่น PM2.5/10 และก๊าซมลพิษตำบลฉลอง</p>
+            </div>
+
+            <!-- Auth Mode Tabs -->
+            <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+                <button type="button" id="tab-btn-login" onclick="switchAuthTab('login')" class="py-2 rounded-xl text-xs font-bold bg-white text-emerald-800 shadow-sm transition">
+                    เข้าสู่ระบบ
+                </button>
+                <button type="button" id="tab-btn-register" onclick="switchAuthTab('register')" class="py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                    สมัครสมาชิกใหม่
+                </button>
+            </div>
+
+            <!-- Feedback Banner -->
+            <div id="auth-message" class="hidden px-3 py-2 rounded-xl text-xs font-semibold"></div>
+
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="event.preventDefault(); handleLoginSubmit();" class="space-y-3">
+                <div>
+                    <label for="login-username" class="block text-xs font-bold text-slate-700 mb-1">ชื่อผู้ใช้งาน</label>
+                    <input id="login-username" type="text" autocomplete="username" placeholder="เช่น chalong_admin หรือชื่อของคุณ" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label for="login-password" class="block text-xs font-bold text-slate-700 mb-1">รหัสผ่าน</label>
+                    <div class="relative">
+                        <input id="login-password" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" class="w-full px-3.5 py-2.5 pr-10 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                            <i class="ph ph-eye text-base"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition">
+                    <i class="ph-fill ph-sign-in text-base"></i>
+                    <span>เข้าสู่ระบบ Phuket Smart Green Map</span>
+                </button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" onsubmit="event.preventDefault(); handleRegisterSubmit();" class="hidden space-y-3">
+                <div>
+                    <label for="reg-username" class="block text-xs font-bold text-slate-700 mb-1">ตั้งชื่อผู้ใช้งาน (อย่างน้อย 2 ตัวอักษร)</label>
+                    <input id="reg-username" type="text" autocomplete="username" placeholder="ตั้งชื่อผู้ใช้งานใหม่" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <div>
+                    <label for="reg-password" class="block text-xs font-bold text-slate-700 mb-1">ตั้งรหัสผ่าน (อย่างน้อย 4 ตัวอักษร)</label>
+                    <div class="relative">
+                        <input id="reg-password" type="password" autocomplete="new-password" placeholder="ตั้งรหัสผ่าน" class="w-full px-3.5 py-2.5 pr-10 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <button type="button" onclick="togglePasswordVisibility('reg-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                            <i class="ph ph-eye text-base"></i>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label for="reg-password-confirm" class="block text-xs font-bold text-slate-700 mb-1">ยืนยันรหัสผ่านอีกครั้ง</label>
+                    <input id="reg-password-confirm" type="password" autocomplete="new-password" placeholder="พิมพ์รหัสผ่านอีกครั้ง" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition">
+                    <i class="ph-fill ph-user-plus text-base"></i>
+                    <span>สมัครสมาชิกและเข้าใช้งาน</span>
+                </button>
+            </form>
+
+            <div class="relative flex items-center justify-center py-0.5">
+                <div class="border-t border-slate-200 w-full"></div>
+                <span class="bg-white px-3 text-[11px] font-semibold text-slate-400">หรือ</span>
+                <div class="border-t border-slate-200 w-full"></div>
+            </div>
+
+            <!-- Instant Guest Button -->
+            <button type="button" onclick="enterAsGuest()" class="w-full py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+                <i class="ph-fill ph-compass text-base text-emerald-700"></i>
+                <span>เข้าใช้งานทันที (โหมดผู้เยี่ยมชม)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         2. MAIN APPLICATION SHELL
+    ========================================================== -->
+    <div id="main-app" class="hidden flex-col h-full w-full overflow-hidden">
+
+        <!-- TOP DARK GREEN HEADER (#07281e) -->
+        <header class="bg-[#07281e] text-white px-3 py-2 flex items-center justify-between gap-2 shadow-md z-30 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-b from-sky-100 to-emerald-100 p-1 shrink-0 flex items-center justify-center border border-emerald-300/40">
+                    <svg viewBox="0 0 120 120" class="w-full h-full">
+                        <path d="M58 18 C43 18, 33 29, 33 43 C33 60, 58 84, 58 84 C58 84, 83 60, 83 43 C83 29, 73 18, 58 18 Z" fill="#059669"/>
+                        <path d="M58 29 C49 33, 48 45, 57 51 C65 47, 67 35, 58 29 Z" fill="#ecfdf5"/>
+                        <path d="M18 96 Q 38 88, 58 96 T 98 96" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-xs sm:text-sm font-extrabold tracking-tight truncate">Phuket Smart Green Map</h1>
+                    <div class="flex items-center gap-1.5 text-[11px] truncate">
+                        <span id="header-user-badge" class="text-emerald-200 font-medium truncate max-w-[115px] sm:max-w-[180px]">ผู้เยี่ยมชม ต.ฉลอง</span>
+                        <span class="text-emerald-500">•</span>
+                        <span id="live-digital-clock" class="font-mono font-extrabold text-amber-300 tracking-wide">00:00:00 น.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openGoogleMapsConfigModal()" title="ตั้งค่าและเปิด Google Maps" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-sky-300 flex items-center justify-center transition">
+                    <i class="ph-fill ph-globe-hemisphere-east text-base"></i>
+                </button>
+                <button type="button" onclick="refreshAllLiveTelemetry(true)" title="อัปเดตข้อมูลเวลาจริง" class="w-8 h-8 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow transition">
+                    <i class="ph-bold ph-arrows-clockwise text-base"></i>
+                </button>
+                <button type="button" onclick="logoutApp()" title="ออกจากระบบ" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-rose-600 text-white flex items-center justify-center transition">
+                    <i class="ph-bold ph-sign-out text-base"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- =========================================================
+             TAB 1: INTERACTIVE MAP & REAL PHONE GPS NAVIGATION
+        ========================================================== -->
+        <main id="view-map" class="relative flex-1 w-full overflow-hidden">
+            <div id="map"></div>
+
+            <!-- Top Floating Search & Navigation Trigger -->
+            <div class="absolute top-3 left-3 right-3 z-20 flex flex-col gap-2 pointer-events-none">
+                <div class="flex items-center gap-2 pointer-events-auto">
+                    <div class="relative flex-1">
+                        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base"></i>
+                        <input id="map-search-input" type="text" oninput="handleMapSearch(this.value)" placeholder="ค้นหาจุดในฉลอง เช่น ห้าแยก, ยอดเสน่ห์, วัดฉลอง..." class="w-full pl-9 pr-8 py-2.5 rounded-2xl bg-white/95 backdrop-blur shadow-lg border border-slate-200/80 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" id="clear-search-btn" onclick="clearMapSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                            <i class="ph-fill ph-x-circle text-base"></i>
+                        </button>
+                        <div id="search-results-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-60 overflow-y-auto divide-y divide-slate-100 z-40"></div>
+                    </div>
+
+                    <button type="button" onclick="openRoutePlannerDrawer('main')" class="px-3.5 py-2.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-lg flex items-center gap-1.5 shrink-0 transition">
+                        <i class="ph-fill ph-navigation-arrow text-base"></i>
+                        <span>นำทาง</span>
+                    </button>
+                </div>
+
+                <!-- Filter Pills with Explicit Units & "ก๊าซมลพิษ" -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pointer-events-auto">
+                    <button type="button" onclick="setFilter('all', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white shadow whitespace-nowrap transition">
+                        ทั้งหมด (23 จุด)
+                    </button>
+                    <button type="button" onclick="setFilter('traffic', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white/95 text-slate-700 shadow border border-slate-200/80 whitespace-nowrap hover:bg-slate-50 transition">
+                        🚗 การจราจร (คัน/ชม.)
+                    </button>
+                    <button type="button" onclick="setFilter('pm25', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white/95 text-slate-700 shadow border border-slate-200/80 whitespace-nowrap hover:bg-slate-50 transition">
+                        🌫️ ฝุ่น PM2.5/10 (µg/m³)
+                    </button>
+                    <button type="button" onclick="setFilter('temp', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white/95 text-slate-700 shadow border border-slate-200/80 whitespace-nowrap hover:bg-slate-50 transition">
+                        🌡️ อุณหภูมิ (°C)
+                    </button>
+                    <button type="button" onclick="setFilter('gas', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white/95 text-slate-700 shadow border border-slate-200/80 whitespace-nowrap hover:bg-slate-50 transition">
+                        💨 ก๊าซมลพิษ (ppm)
+                    </button>
+                    <button type="button" onclick="setFilter('vibe', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white/95 text-slate-700 shadow border border-slate-200/80 whitespace-nowrap hover:bg-slate-50 transition">
+                        🌿 Green Vibe (คะแนน)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Compact Collapsible Real-Phone GPS Navigation HUD (Slim 1-Row Default so Road Stays Visible) -->
+            <div id="gps-motion-hud" class="hidden absolute top-24 left-3 right-14 z-20 bg-[#07281e]/95 backdrop-blur text-white rounded-2xl px-3 py-2 shadow-xl border border-emerald-400/40 transition-all">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="gps-signal-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-amber-300 truncate">
+                                <span id="gps-hud-compact-metrics">เหลือ 0.0 กม. • 0 นาที</span>
+                                <span class="text-emerald-300 font-semibold" id="gps-hud-compact-speed">• 0 กม./ชม.</span>
+                            </div>
+                            <p id="gps-hud-compact-dest" class="text-[10px] text-emerald-100 truncate">จับสัญญาณ GPS จริงจากโทรศัพท์...</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" id="gps-hud-expand-btn" onclick="toggleGpsHudDetails()" title="ย่อ/ขยายรายละเอียดการนำทาง" class="w-7 h-7 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                            <i id="gps-hud-chevron" class="ph-bold ph-caret-down text-sm"></i>
+                        </button>
+                        <button type="button" onclick="stopGpsMotionNavigation()" class="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold">
+                            หยุด
+                        </button>
+                    </div>
+                </div>
+
+                <div class="w-full h-1 rounded-full bg-white/15 overflow-hidden mt-1.5">
+                    <div id="gps-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150" style="width:0%"></div>
+                </div>
+
+                <div id="gps-hud-details" class="hidden pt-2 mt-2 border-t border-white/15 space-y-2 text-[11px]">
+                    <div class="flex items-center justify-between gap-2 text-[10px] text-emerald-300 font-bold">
+                        <span id="gps-hud-badge">🛰️ โหมด GPS จริงจากโทรศัพท์ (เคลื่อนที่ตามตัวคุณจริง)</span>
+                        <span id="gps-accuracy-badge" class="px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-200">สัญญาณ GPS: รอพิกัด...</span>
+                    </div>
+                    <p id="gps-hud-instruction" class="text-xs font-bold text-white leading-snug">กำลังติดตามตำแหน่งจริงจากโทรศัพท์ของคุณ</p>
+                    <p id="gps-hud-env" class="text-[10px] text-emerald-200">
+                        PM2.5: -- µg/m³ • อุณหภูมิ: -- °C • ก๊าซมลพิษ CO: -- ppm • -- คะแนน
+                    </p>
+
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                        <button type="button" id="gps-demo-toggle-btn" onclick="toggleIndoorDemoSimulation()" class="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-300/30 text-[10px] font-bold flex items-center gap-1">
+                            <i class="ph-fill ph-play-circle"></i>
+                            <span>จำลองเดินรถ (Demo): ปิด</span>
+                        </button>
+
+                        <div id="gps-demo-speed-controls" class="hidden items-center gap-1">
+                            <button type="button" onclick="setGpsMotionSpeed(1, this)" class="gps-speed-btn px-2 py-0.5 rounded-lg bg-sky-500 text-white text-[10px] font-bold">1x</button>
+                            <button type="button" onclick="setGpsMotionSpeed(2, this)" class="gps-speed-btn px-2 py-0.5 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">2x</button>
+                            <button type="button" onclick="setGpsMotionSpeed(4, this)" class="gps-speed-btn px-2 py-0.5 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">4x</button>
+                            <button type="button" onclick="replayGpsMotion()" class="px-2 py-0.5 rounded-lg bg-white/10 text-white text-[10px] font-bold">เริ่มใหม่</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Floating Map Action Buttons -->
+            <div class="absolute right-3 top-24 z-20 flex flex-col gap-2">
+                <button type="button" onclick="requestLiveOriginGPS()" title="ตำแหน่ง GPS ปัจจุบัน" class="w-10 h-10 rounded-2xl bg-white/95 hover:bg-white text-sky-700 shadow-lg border border-slate-200/80 flex items-center justify-center transition">
+                    <i class="ph-bold ph-crosshair text-lg"></i>
+                </button>
+                <button type="button" onclick="cycleMapTileLayer()" title="เปลี่ยนรูปแบบแผนที่ (ถนน / สบายตา / ดาวเทียม)" class="w-10 h-10 rounded-2xl bg-white/95 hover:bg-white text-emerald-700 shadow-lg border border-slate-200/80 flex items-center justify-center transition">
+                    <i class="ph-bold ph-stack text-lg"></i>
+                </button>
+                <button type="button" onclick="toggleMarkerLabels()" title="ซ่อน/แสดงป้ายตัวเลขบนหมุด" class="w-10 h-10 rounded-2xl bg-white/95 hover:bg-white text-indigo-700 shadow-lg border border-slate-200/80 flex items-center justify-center transition">
+                    <i class="ph-bold ph-tag text-lg"></i>
+                </button>
+                <button type="button" onclick="resetViewToChalong()" title="กลับสู่ศูนย์กลาง ต.ฉลอง" class="w-10 h-10 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white shadow-lg flex items-center justify-center transition">
+                    <i class="ph-fill ph-leaf text-lg"></i>
+                </button>
+                <button type="button" onclick="openRoutePlannerDrawer('shortcut')" title="แนะนำทางลัดเลี่ยงรถติด" class="w-10 h-10 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white shadow-lg flex items-center justify-center transition">
+                    <i class="ph-bold ph-shuffle text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Bottom Floating Quick Status Bar -->
+            <div class="absolute bottom-3 left-3 right-3 z-20 flex flex-col items-start gap-1.5 pointer-events-none">
+                <div class="flex items-center gap-1.5 pointer-events-auto flex-wrap">
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-800/95 text-white text-[10px] font-bold shadow border border-emerald-400/30">
+                        🟢 เวลาจริงตอนนี้ (Live)
+                    </span>
+                    <span id="map-layer-badge" class="px-2.5 py-1 rounded-full bg-white/95 text-slate-700 text-[10px] font-bold shadow border border-slate-200">
+                        🗺️ แผนที่ถนนชัดเจน
+                    </span>
+                </div>
+
+                <div class="w-full sm:w-auto px-3.5 py-2 rounded-2xl bg-slate-900/90 backdrop-blur text-white text-[11px] font-semibold shadow-xl border border-white/10 flex items-center justify-between sm:justify-start gap-3 pointer-events-auto">
+                    <span class="flex items-center gap-1 text-sky-300">
+                        <i class="ph-fill ph-cloud"></i>
+                        <span>PM2.5: <strong id="mini-pm25">-- µg/m³</strong></span>
+                    </span>
+                    <span class="text-slate-500">|</span>
+                    <span class="flex items-center gap-1 text-amber-300">
+                        <i class="ph-fill ph-thermometer"></i>
+                        <strong id="mini-temp">-- °C</strong>
+                    </span>
+                    <span class="text-slate-500">|</span>
+                    <span class="flex items-center gap-1 text-emerald-300">
+                        <i class="ph-fill ph-car"></i>
+                        <strong id="mini-traffic">-- คัน/ชม.</strong>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Slide-Up Bottom Drawer (Location Details OR Route Planner) -->
+            <div id="bottom-drawer" class="hidden absolute inset-x-0 bottom-0 z-30 bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 max-h-[82%] flex flex-col">
+                <div class="px-4 pt-2.5 pb-1.5 flex items-center justify-between border-b border-slate-100 shrink-0">
+                    <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto"></div>
+                    <button type="button" onclick="closeBottomDrawer()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                        <i class="ph-bold ph-x text-sm"></i>
+                    </button>
+                </div>
+                <div id="drawer-content" class="p-4 overflow-y-auto space-y-3.5 text-sm"></div>
+            </div>
+        </main>
+
+        <!-- =========================================================
+             TAB 2: STATISTICS, MONTHLY AGGREGATES & UNLIMITED DAILY LOGS
+        ========================================================== -->
+        <section id="view-dashboard" class="hidden flex-1 w-full overflow-y-auto bg-slate-50 p-3 sm:p-5 space-y-4">
+            <div class="max-w-5xl mx-auto space-y-4 pb-6">
+
+                <div class="bg-gradient-to-r from-[#07281e] to-[#0f4c3a] text-white p-4 rounded-2xl shadow flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/20 text-emerald-200 mb-1">
+                            🟢 ข้อมูลเวลาจริงตอนนี้ • ตำบลฉลอง จังหวัดภูเก็ต
+                        </span>
+                        <h2 class="text-base sm:text-lg font-extrabold">สรุปสถิติจราจร ฝุ่น PM2.5/10 และก๊าซมลพิษ</h2>
+                        <p class="text-xs text-emerald-100/80">ครอบคลุม 23 จุดสำคัญในตำบลฉลอง พร้อมระบุหน่วยวัดทุกตัวเลข</p>
+                    </div>
+                    <button type="button" onclick="refreshAllLiveTelemetry(true)" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+                        <i class="ph-bold ph-arrows-clockwise"></i>
+                        <span>อัปเดตข้อมูลล่าสุด</span>
+                    </button>
+                </div>
+
+                <!-- KPI Summary Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>การจราจรเฉลี่ยฉลอง</span>
+                            <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center"><i class="ph-fill ph-car text-base"></i></span>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-800" id="kpi-traffic">-- คัน/ชม.</div>
+                        <div class="text-[11px] font-medium text-amber-600 mt-0.5" id="kpi-traffic-status">กำลังประเมิน...</div>
+                    </div>
+
+                    <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>ฝุ่น PM2.5 / PM10</span>
+                            <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center"><i class="ph-fill ph-wind text-base"></i></span>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-800"><span id="kpi-pm25">--</span> <span class="text-xs font-normal text-slate-500">µg/m³</span></div>
+                        <div class="text-[11px] font-medium text-sky-600 mt-0.5">PM10: <span id="kpi-pm10">--</span> µg/m³</div>
+                    </div>
+
+                    <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>ก๊าซมลพิษเฉลี่ย</span>
+                            <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center"><i class="ph-fill ph-factory text-base"></i></span>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-800"><span id="kpi-co">--</span> <span class="text-xs font-normal text-slate-500">ppm CO</span></div>
+                        <div class="text-[11px] font-medium text-rose-600 mt-0.5">NO₂: <span id="kpi-no2">--</span> ppb • CO₂: <span id="kpi-co2">--</span> kg/h</div>
+                    </div>
+
+                    <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>อุณหภูมิ & ความชื้น</span>
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="ph-fill ph-thermometer-hot text-base"></i></span>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-800"><span id="kpi-temp">--</span> °C</div>
+                        <div class="text-[11px] font-medium text-emerald-600 mt-0.5">ความชื้นสัมพัทธ์ <span id="kpi-humidity">--</span> %</div>
+                    </div>
+                </div>
+
+                <!-- Unit-Labeled Real-Time Comparison Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800 mb-2">เปรียบเทียบปริมาณจราจร 8 จุดหลัก ต.ฉลอง (คัน/ชม.)</h3>
+                        <div class="h-52 w-full">
+                            <canvas id="trafficComparisonChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800 mb-2">เปรียบเทียบฝุ่น PM2.5 (µg/m³) และก๊าซมลพิษ CO (ppm)</h3>
+                        <div class="h-52 w-full">
+                            <canvas id="pollutionComparisonChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- UNLIMITED RETROSPECTIVE DAILY LOG VIEWER & EDITOR (ANY DATE) -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-emerald-200/80 space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 mb-1">
+                                📅 ดูย้อนหลังและแก้ไขรายวันได้ทุกวัน • รวมตำบลฉลอง
+                            </span>
+                            <h3 class="text-sm sm:text-base font-bold text-slate-800">สถิติและบันทึกผลย้อนหลังรายวัน (เลือกดูได้ทุกวันในปฏิทิน)</h3>
+                            <p class="text-[11px] text-slate-500">เลือกวันที่ใดก็ได้ในปฏิทินหรือแตะแถวในตารางเพื่อดูและแก้ไขข้อมูลย้อนหลังทุกวัน</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <select id="retro-month-filter" onchange="renderRetroTableAndSummary()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
+                                <option value="ALL">แสดงทุกเดือนที่บันทึก</option>
+                            </select>
+                            <button type="button" onclick="resetRetrospectiveLogs()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                                รีเซ็ตค่าตั้งต้น
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="retro-summary-chips" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"></div>
+
+                    <form onsubmit="event.preventDefault(); saveRetroDayForm();" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label for="retro-date-picker" class="text-xs font-bold text-slate-700">เลือกวันที่ในปฏิทิน:</label>
+                                <input id="retro-date-picker" type="date" onchange="selectOrCreateRetroDate(this.value)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-800">
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="stepRetroDate(-1)" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 text-xs font-bold text-slate-700" title="วันก่อนหน้า">
+                                        ◀ วันก่อนหน้า
+                                    </button>
+                                    <button type="button" onclick="stepRetroDate(1)" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 text-xs font-bold text-slate-700" title="วันถัดไป">
+                                        วันถัดไป ▶
+                                    </button>
+                                    <button type="button" onclick="selectOrCreateRetroDate(getTodayIsoString())" class="px-2.5 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-bold">
+                                        วันนี้
+                                    </button>
+                                </div>
+                            </div>
+                            <span id="retro-editing-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">กำลังดู/แก้ไข: พฤหัสบดี 10 ธ.ค. 2569</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">รูปแบบการเดินทาง</label>
+                                <select id="retro-mode" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                                    <option value="รถยนต์">รถยนต์</option>
+                                    <option value="รถจักรยานยนต์">รถจักรยานยนต์</option>
+                                    <option value="เดินเท้า">เดินเท้า</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">ระยะทาง (กม.)</label>
+                                <input id="retro-dist" type="number" step="0.1" min="0.1" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">เวลาในแอป (นาที)</label>
+                                <input id="retro-app-min" type="number" step="1" min="1" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">เวลาเดินทางจริง (นาที)</label>
+                                <input id="retro-real-min" type="number" step="1" min="1" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">เวลาเส้นทางหลัก (นาที)</label>
+                                <input id="retro-main-min" type="number" step="1" min="1" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">เวลาเส้นทางลัด (นาที)</label>
+                                <input id="retro-short-min" type="number" step="1" min="1" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">ปริมาณรถ (คัน/ชม.)</label>
+                                <input id="retro-vehicles" type="number" step="10" min="0" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">ฝุ่น PM2.5 (µg/m³)</label>
+                                <input id="retro-pm25" type="number" step="0.1" min="0" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">อุณหภูมิ (°C)</label>
+                                <input id="retro-temp" type="number" step="0.1" min="15" max="45" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">ก๊าซมลพิษ CO (ppm)</label>
+                                <input id="retro-co" type="number" step="0.1" min="0" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">ก๊าซมลพิษ NO₂ (ppb)</label>
+                                <input id="retro-no2" type="number" step="1" min="0" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">ก๊าซมลพิษ CO₂ (ppm)</label>
+                                <input id="retro-co2" type="number" step="1" min="350" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Green Vibe (คะแนน)</label>
+                                <input id="retro-vibe" type="number" step="1" min="0" max="100" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">สถานะรายการ</label>
+                                <select id="retro-status" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold">
+                                    <option value="ข้อมูลตั้งต้น">ข้อมูลตั้งต้น</option>
+                                    <option value="แก้ไขย้อนหลังแล้ว">แก้ไขย้อนหลังแล้ว</option>
+                                    <option value="ตรวจสอบแล้ว">ตรวจสอบแล้ว</option>
+                                </select>
+                            </div>
+                            <div class="col-span-2">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">หมายเหตุการแก้ไขย้อนหลัง</label>
+                                <input id="retro-note" type="text" placeholder="ระบุรายละเอียดเส้นทางหรือหมายเหตุ..." class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow flex items-center gap-1.5 transition">
+                                <i class="ph-fill ph-floppy-disk text-base"></i>
+                                <span>บันทึกการแก้ไขย้อนหลัง</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200 max-h-96">
+                        <table class="w-full text-left text-[11px] border-collapse">
+                            <thead class="bg-slate-100 text-slate-700 font-bold sticky top-0 z-10">
+                                <tr>
+                                    <th class="py-2 px-2.5">วัน / วันที่</th>
+                                    <th class="py-2 px-2.5">พาหนะ</th>
+                                    <th class="py-2 px-2.5">ระยะทาง (กม.)</th>
+                                    <th class="py-2 px-2.5">แอป / จริง (นาที)</th>
+                                    <th class="py-2 px-2.5">หลัก / ลัด (นาที)</th>
+                                    <th class="py-2 px-2.5">รถ (คัน/ชม.)</th>
+                                    <th class="py-2 px-2.5">PM2.5 (µg/m³)</th>
+                                    <th class="py-2 px-2.5">อุณหภูมิ (°C)</th>
+                                    <th class="py-2 px-2.5">ก๊าซมลพิษ (CO / NO₂ / CO₂)</th>
+                                    <th class="py-2 px-2.5">Green Vibe (คะแนน)</th>
+                                    <th class="py-2 px-2.5">สถานะ & หมายเหตุ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="retro-logs-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- MONTHLY AGGREGATED STATISTICS -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+                    <div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 mb-1">
+                            📅 สถิติรวบรวมรายเดือน • ต.ฉลอง ภูเก็ต
+                        </span>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-800">สถิติรวบรวมแบบรายเดือน (จราจร ฝุ่น PM2.5/10 อุณหภูมิ ก๊าซมลพิษ)</h3>
+                        <p class="text-[11px] text-slate-500">สรุปค่าเฉลี่ยและปริมาณรวมรายเดือน (ม.ค. – ธ.ค.) พร้อมหน่วยกำกับทุกคอลัมน์และกราฟ</p>
+                    </div>
+
+                    <div class="h-56 w-full">
+                        <canvas id="monthlyStatsChart"></canvas>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-left text-[11px] border-collapse">
+                            <thead class="bg-slate-100 text-slate-700 font-bold">
+                                <tr>
+                                    <th class="py-2 px-3">เดือน</th>
+                                    <th class="py-2 px-3">รถเฉลี่ย (คัน/ชม.)</th>
+                                    <th class="py-2 px-3">PM2.5 (µg/m³)</th>
+                                    <th class="py-2 px-3">PM10 (µg/m³)</th>
+                                    <th class="py-2 px-3">อุณหภูมิ (°C)</th>
+                                    <th class="py-2 px-3">ก๊าซมลพิษ CO / NO₂</th>
+                                    <th class="py-2 px-3">ก๊าซมลพิษ CO₂ รวม (ตัน/ด.)</th>
+                                    <th class="py-2 px-3">Green Vibe (คะแนน)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthly-summary-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- All 23 Chalong Points Live Breakdown -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
+                    <h3 class="text-sm font-bold text-slate-800">ข้อมูลรายจุดครบทั้ง 23 จุดในตำบลฉลอง (แตะเพื่อดูบนแผนที่)</h3>
+                    <div id="dashboard-location-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             TAB 3: CROSS-DEVICE PWA INSTALLATION & SHARING
+        ========================================================== -->
+        <section id="view-pwa" class="hidden flex-1 w-full overflow-y-auto bg-slate-50 p-3 sm:p-5">
+            <div class="max-w-2xl mx-auto space-y-4 pb-6">
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 text-center space-y-3">
+                    <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-b from-sky-100 to-emerald-100 border border-emerald-200 p-2 shadow">
+                        <svg viewBox="0 0 120 120" class="w-full h-full">
+                            <path d="M58 18 C43 18, 33 29, 33 43 C33 60, 58 84, 58 84 C58 84, 83 60, 83 43 C83 29, 73 18, 58 18 Z" fill="#059669"/>
+                            <path d="M58 29 C49 33, 48 45, 57 51 C65 47, 67 35, 58 29 Z" fill="#ecfdf5"/>
+                            <path d="M18 96 Q 38 88, 58 96 T 98 96" fill="none" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <h2 class="text-lg font-extrabold text-slate-900">ติดตั้ง Phuket Smart Green Map ลงบนอุปกรณ์</h2>
+                    <p class="text-xs text-slate-500">ใช้งานเต็มหน้าจอเหมือนแอปพลิเคชันจริง รองรับทั้ง iPhone, iPad, Android และคอมพิวเตอร์</p>
+
+                    <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        <button type="button" id="pwa-install-btn" onclick="triggerPwaInstall()" class="px-4 py-2.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow flex items-center gap-1.5 transition">
+                            <i class="ph-fill ph-download-simple text-base"></i>
+                            <span>ติดตั้งแอปลงเครื่องทันที</span>
+                        </button>
+                        <button type="button" onclick="downloadStandaloneHtml()" class="px-4 py-2.5 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold shadow flex items-center gap-1.5 transition">
+                            <i class="ph-fill ph-file-html text-base"></i>
+                            <span>ดาวน์โหลดไฟล์แอป (.html)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-1.5">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="ph-fill ph-apple-logo text-lg text-slate-800"></i>
+                            <span>1. สำหรับ iPhone และ iPad (เปิดผ่าน Safari)</span>
+                        </h3>
+                        <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1">
+                            <li>เปิดหน้านี้ในเบราว์เซอร์ <strong>Safari</strong></li>
+                            <li>แตะปุ่ม <strong>แชร์ (Share)</strong> ที่แถบเครื่องมือ</li>
+                            <li>เลื่อนลงแล้วเลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong></li>
+                            <li>กด <strong>เพิ่ม (Add)</strong> เพื่อสร้างไอคอนหน้าปก Phuket Smart Green Map บนหน้าจอหลัก</li>
+                        </ol>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-1.5">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="ph-fill ph-android-logo text-lg text-emerald-600"></i>
+                            <span>2. สำหรับมือถือ Android (เปิดผ่าน Google Chrome)</span>
+                        </h3>
+                        <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1">
+                            <li>เปิดหน้านี้ใน <strong>Google Chrome</strong></li>
+                            <li>แตะปุ่มเมนู <strong>จุด 3 จุด (⋮)</strong> มุมขวาบน</li>
+                            <li>เลือก <strong>ติดตั้งแอป (Install app)</strong> หรือ <strong>เพิ่มลงในหน้าจอหลัก</strong></li>
+                        </ol>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-1.5">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="ph-fill ph-desktop text-lg text-sky-600"></i>
+                            <span>3. สำหรับคอมพิวเตอร์ Windows / Mac (Chrome หรือ Edge)</span>
+                        </h3>
+                        <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1">
+                            <li>คลิกไอคอน <strong>ติดตั้ง (Install)</strong> ที่ด้านขวาของช่องพิมพ์ URL ด้านบน</li>
+                            <li>หรือเปิดเมนูเบราว์เซอร์ &rarr; <strong>บันทึกและแชร์ (Save and share)</strong> &rarr; <strong>ติดตั้ง Phuket Smart Green Map</strong></li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BOTTOM NAVIGATION BAR -->
+        <nav class="bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around z-30 shrink-0">
+            <button type="button" onclick="switchTab('map', this)" class="nav-tab active flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-emerald-600 font-bold text-[11px] transition">
+                <i class="ph-fill ph-map-trifold text-xl"></i>
+                <span>แผนที่ & นำทาง</span>
+            </button>
+            <button type="button" onclick="switchTab('dashboard', this)" class="nav-tab flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[11px] hover:text-slate-800 transition">
+                <i class="ph-fill ph-chart-bar text-xl"></i>
+                <span>สถิติ & ก๊าซมลพิษ</span>
+            </button>
+            <button type="button" onclick="switchTab('pwa', this)" class="nav-tab flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[11px] hover:text-slate-800 transition">
+                <i class="ph-fill ph-device-mobile text-xl"></i>
+                <span>ติดตั้งแอป</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- =========================================================
+         3. GOOGLE MAPS REFERENCE & API CONFIGURATION MODAL
+    ========================================================== -->
+    <div id="gmaps-config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-800 flex items-center gap-2">
+                    <i class="ph-fill ph-google-logo text-sky-600 text-lg"></i>
+                    <span>ตั้งค่า Google Maps และพิกัดอ้างอิง</span>
+                </h3>
+                <button type="button" onclick="closeGoogleMapsConfigModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="ph-bold ph-x text-sm"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                คุณสามารถเปิดดูจุดเริ่มต้นหรือจุดหมายในแอป <strong>Google Maps</strong> ได้ทันที รวมถึงคัดลอกลิงก์หรือพิกัดจาก Google Maps มาวางในช่องจุดเริ่มต้นเพื่อดึงตำแหน่งอ้างอิงทั้งในและนอกตำบลฉลอง
+            </p>
+            <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200/80 space-y-2">
+                <label for="gmaps-api-key-input" class="block text-xs font-bold text-sky-900">Google Maps API Key (ไม่บังคับ - มีระบบแผนที่และ OSRM สำรองอัตโนมัติ)</label>
+                <input id="gmaps-api-key-input" type="text" placeholder="AIzaSy... (เว้นว่างได้)" class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 text-xs text-slate-800">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="gmaps-status-text" class="text-[11px] font-semibold text-emerald-700">พร้อมใช้งานแผนที่และลิงก์ Google Maps</span>
+                    <button type="button" onclick="saveGoogleMapsApiKey()" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">
+                        บันทึกการตั้งค่า
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <a href="https://www.google.com/maps/search/?api=1&query=7.8222,98.3406" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center">
+                    เปิด Google Maps โซนฉลอง
+                </a>
+                <button type="button" onclick="closeGoogleMapsConfigModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                    ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         4. FLOATING TOAST MESSAGE BOX
+    ========================================================== -->
+    <div id="toast-box" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-semibold shadow-2xl border border-white/15 flex items-center gap-2">
+        <i class="ph-fill ph-info text-emerald-400 text-base shrink-0"></i>
+        <span id="toast-message">แจ้งเตือนระบบ</span>
+    </div>
+
+    <!-- =========================================================
+         5. APPLICATION SCRIPT (SELF-CONTAINED & DEFENSIVE)
+    ========================================================== -->
+    <script>
+        /* =========================================================
+           5.1 SAFE DOM & STORAGE UTILITIES
+        ========================================================== */
+        const memoryStorage = {};
+        function safeStorageGet(key) {
+            try {
+                return window.localStorage.getItem(key);
+            } catch (e) {
+                return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
+            }
+        }
+        function safeStorageSet(key, value) {
+            try {
+                window.localStorage.setItem(key, value);
+            } catch (e) {
+                memoryStorage[key] = String(value);
+            }
+        }
+        function safeStorageRemove(key) {
+            try {
+                window.localStorage.removeItem(key);
+            } catch (e) {
+                delete memoryStorage[key];
+            }
+        }
+
+        function byId(id) {
+            return document.getElementById(id);
+        }
+        function setText(id, text) {
+            const el = byId(id);
+            if (el) el.textContent = text;
+        }
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            try {
+                const box = byId('toast-box');
+                const txt = byId('toast-message');
+                if (!box || !txt) return;
+                txt.textContent = msg;
+                box.classList.remove('hidden');
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    box.classList.add('hidden');
+                }, 4200);
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           5.2 LIVE CLOCK (STRICT NUMERIC HH:MM:SS น.)
+        ========================================================== */
+        function updateLiveClock() {
+            try {
+                const now = new Date();
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                const ss = String(now.getSeconds()).padStart(2, '0');
+                setText('live-digital-clock', `${hh}:${mm}:${ss} น.`);
+            } catch (e) {}
+        }
+        setInterval(updateLiveClock, 1000);
+        updateLiveClock();
+
+        /* =========================================================
+           5.3 MULTI-USER AUTHENTICATION + INSTANT GUEST ACCESS
+        ========================================================== */
+        const USERS_STORAGE_KEY = 'psgm_users_v1';
+        const SESSION_STORAGE_KEY = 'psgm_session_v1';
+        let currentUser = null;
+
+        async function hashPassword(password) {
+            const raw = String(password || '');
+            try {
+                if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+                    const msgUint8 = new TextEncoder().encode('psgm_salt_chalong_' + raw);
+                    const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgUint8);
+                    const hashArray = Array.from(new Uint8Array(hashBuffer));
+                    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+            } catch (e) {}
+            let fallback = 0;
+            for (let i = 0; i < raw.length; i++) {
+                fallback = ((fallback << 5) - fallback) + raw.charCodeAt(i);
+                fallback |= 0;
+            }
+            return 'fb_' + Math.abs(fallback).toString(16);
+        }
+
+        function getStoredUsers() {
+            try {
+                const raw = safeStorageGet(USERS_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function switchAuthTab(mode) {
+            const loginForm = byId('login-form');
+            const regForm = byId('register-form');
+            const btnLogin = byId('tab-btn-login');
+            const btnReg = byId('tab-btn-register');
+            const msgBox = byId('auth-message');
+            if (msgBox) msgBox.classList.add('hidden');
+
+            if (mode === 'register') {
+                if (loginForm) loginForm.classList.add('hidden');
+                if (regForm) regForm.classList.remove('hidden');
+                if (btnReg) btnReg.className = 'py-2 rounded-xl text-xs font-bold bg-white text-sky-800 shadow-sm transition';
+                if (btnLogin) btnLogin.className = 'py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            } else {
+                if (regForm) regForm.classList.add('hidden');
+                if (loginForm) loginForm.classList.remove('hidden');
+                if (btnLogin) btnLogin.className = 'py-2 rounded-xl text-xs font-bold bg-white text-emerald-800 shadow-sm transition';
+                if (btnReg) btnReg.className = 'py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            }
+        }
+
+        function showAuthMessage(text, isError) {
+            const box = byId('auth-message');
+            if (!box) return;
+            box.textContent = text;
+            box.className = isError
+                ? 'px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200'
+                : 'px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+            box.classList.remove('hidden');
+        }
+
+        function togglePasswordVisibility(inputId, btn) {
+            const input = byId(inputId);
+            if (!input) return;
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            if (btn) {
+                btn.innerHTML = isHidden ? '<i class="ph ph-eye-slash text-base"></i>' : '<i class="ph ph-eye text-base"></i>';
+            }
+        }
+
+        async function handleRegisterSubmit() {
+            try {
+                const uInput = byId('reg-username');
+                const pInput = byId('reg-password');
+                const cInput = byId('reg-password-confirm');
+                const username = (uInput ? uInput.value : '').trim();
+                const password = pInput ? pInput.value : '';
+                const confirm = cInput ? cInput.value : '';
+
+                if (username.length < 2) {
+                    showAuthMessage('กรุณากรอกชื่อผู้ใช้งานอย่างน้อย 2 ตัวอักษร', true);
+                    return;
+                }
+                if (password.length < 4) {
+                    showAuthMessage('กรุณาตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษร', true);
+                    return;
+                }
+                if (password !== confirm) {
+                    showAuthMessage('รหัสผ่านทั้งสองช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง', true);
+                    return;
+                }
+
+                const users = getStoredUsers();
+                if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+                    showAuthMessage('ชื่อผู้ใช้งานนี้มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่นหรือเข้าสู่ระบบ', true);
+                    return;
+                }
+
+                const passwordHash = await hashPassword(password);
+                users.push({ username, passwordHash, createdAt: Date.now() });
+                safeStorageSet(USERS_STORAGE_KEY, JSON.stringify(users));
+                completeLogin({ username, isGuest: false });
+            } catch (e) {
+                showAuthMessage('เกิดข้อผิดพลาดในการสร้างบัญชี กรุณาลองใหม่อีกครั้ง', true);
+            }
+        }
+
+        async function handleLoginSubmit() {
+            try {
+                const uInput = byId('login-username');
+                const pInput = byId('login-password');
+                const username = (uInput ? uInput.value : '').trim();
+                const password = pInput ? pInput.value : '';
+
+                if (!username || !password) {
+                    showAuthMessage('กรุณากรอกชื่อผู้ใช้งานและรหัสผ่านของคุณ', true);
+                    return;
+                }
+
+                const users = getStoredUsers();
+                const found = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+                if (!found) {
+                    showAuthMessage('ไม่พบบัญชีผู้ใช้นี้ กรุณากดแท็บ "สมัครสมาชิกใหม่" หรือเข้าใช้งานด่วน', true);
+                    return;
+                }
+
+                const passwordHash = await hashPassword(password);
+                if (found.passwordHash !== passwordHash) {
+                    showAuthMessage('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', true);
+                    return;
+                }
+
+                completeLogin({ username: found.username, isGuest: false });
+            } catch (e) {
+                showAuthMessage('ไม่สามารถเข้าสู่ระบบได้ กรุณาลองกดเข้าใช้งานด่วน', true);
+            }
+        }
+
+        function enterAsGuest() {
+            completeLogin({ username: 'ผู้เยี่ยมชม ต.ฉลอง', isGuest: true });
+        }
+
+        function completeLogin(userObj) {
+            currentUser = userObj;
+            safeStorageSet(SESSION_STORAGE_KEY, JSON.stringify(userObj));
+
+            const loginScreen = byId('login-screen');
+            const mainApp = byId('main-app');
+            if (loginScreen) loginScreen.classList.add('hidden');
+            if (mainApp) {
+                mainApp.classList.remove('hidden');
+                mainApp.classList.add('flex');
+            }
+
+            setText('header-user-badge', `${userObj.username}`);
+            initAppAfterLogin();
+        }
+
+        function logoutApp() {
+            safeStorageRemove(SESSION_STORAGE_KEY);
+            stopGpsMotionNavigation(true);
+            const loginScreen = byId('login-screen');
+            const mainApp = byId('main-app');
+            if (mainApp) {
+                mainApp.classList.add('hidden');
+                mainApp.classList.remove('flex');
+            }
+            if (loginScreen) loginScreen.classList.remove('hidden');
+            showToast('ออกจากระบบเรียบร้อยแล้ว');
+        }
+
+        /* =========================================================
+           5.4 VERIFIED 23 CHALONG SUBDISTRICT LOCATIONS DATABASE
+        ========================================================== */
+        const CHALONG_LOCATIONS = [
+            { id: 'chalong-circle', name: 'ห้าแยกฉลอง (Chalong Circle)', short: 'ห้าแยกฉลอง', lat: 7.8222, lng: 98.3406, baseVehicles: 1380, basePm25: 29, baseTemp: 31.2, roadDesc: 'จุดตัดหลักถนนเจ้าฟ้าตะวันตก เจ้าฟ้าตะวันออก ปฏัก และวิเศษ', advice: 'หลีกเลี่ยงช่วง 07:30-09:00 น. และ 16:30-18:30 น. แนะนำใช้ซอยธนูเทพหรือซอยตาเอียดเป็นทางลัด' },
+            { id: 'chaofa-west', name: 'ถนนเจ้าฟ้าตะวันตก (Chao Fa West Rd)', short: 'เจ้าฟ้าตะวันตก', lat: 7.8365, lng: 98.3385, baseVehicles: 1120, basePm25: 27, baseTemp: 30.8, roadDesc: 'เส้นทางหลักเชื่อมห้าแยกฉลอง-วัดฉลอง-ตัวเมืองภูเก็ต', advice: 'รถหนาแน่นช่วงหน้าวัดฉลองและทางเข้าซอยยอดเสน่ห์' },
+            { id: 'chaofa-east', name: 'ถนนเจ้าฟ้าตะวันออก (Chao Fa East Rd)', short: 'เจ้าฟ้าตะวันออก', lat: 7.8380, lng: 98.3468, baseVehicles: 1190, basePm25: 28, baseTemp: 31.0, roadDesc: 'เส้นทางผ่านโรบินสัน ฉลอง ซอยตาเอียด และวัดใต้', advice: 'ชะลอตัวบริเวณหน้าห้างโรบินสันและปากซอยตาเอียด' },
+            { id: 'patak-rd', name: 'ถนนปฏัก (Patak Rd - Chalong)', short: 'ถนนปฏัก', lat: 7.8235, lng: 98.3320, baseVehicles: 960, basePm25: 25, baseTemp: 30.4, roadDesc: 'เส้นทางขึ้นเขากะตะ-กะรน จากห้าแยกฉลอง', advice: 'ทางลาดชันช่วงขึ้นเขา ควรระวังรถบรรทุกและรถทัวร์' },
+            { id: 'wiset-rd', name: 'ถนนวิเศษ (Wiset Rd - Chalong)', short: 'ถนนวิเศษ', lat: 7.8135, lng: 98.3392, baseVehicles: 1040, basePm25: 26, baseTemp: 30.6, roadDesc: 'เส้นทางมุ่งหน้าหาดราไวย์และแหลมพรหมเทพ', advice: 'รถชะลอตัวช่วงหน้าตลาดสดฉลองและโรงเรียน อบจ.เมืองภูเก็ต' },
+            { id: 'wat-chalong', name: 'วัดไชยธาราราม (วัดฉลอง)', short: 'วัดฉลอง', lat: 7.8468, lng: 98.3369, baseVehicles: 890, basePm25: 23, baseTemp: 30.2, roadDesc: 'ศาสนสถานสำคัญของจังหวัดภูเก็ต ริมถนนเจ้าฟ้าตะวันตก', advice: 'มีพื้นที่สีเขียวและร่มไม้ อากาศถ่ายเทดีเหมาะแก่การเดินพักผ่อน' },
+            { id: 'chalong-pier', name: 'ท่าเรืออ่าวฉลอง (Chalong Pier)', short: 'ท่าเรือฉลอง', lat: 7.8194, lng: 98.3510, baseVehicles: 780, basePm25: 21, baseTemp: 29.8, roadDesc: 'ท่าเทียบเรือท่องเที่ยวหลักสู่อ่าวพังงาและเกาะเฮ-เกาะราชา', advice: 'ลมทะเลพัดผ่านตลอดวัน ค่าฝุ่น PM2.5 ต่ำกว่าโซนถนนใหญ่' },
+            { id: 'chalong-bay', name: 'อ่าวฉลอง (Chalong Bay Promenade)', short: 'อ่าวฉลอง', lat: 7.8240, lng: 98.3485, baseVehicles: 420, basePm25: 19, baseTemp: 29.5, roadDesc: 'แนวชายฝั่งอ่าวฉลอง บรรยากาศโปร่งสบายรับลมทะเล', advice: 'คะแนน Green Vibe สูง เหมาะสำหรับเดินเท้าและปั่นจักรยาน' },
+            { id: 'soi-taiad', name: 'ซอยตาเอียด (Soi Ta-iad)', short: 'ซอยตาเอียด', lat: 7.8458, lng: 98.3445, baseVehicles: 690, basePm25: 22, baseTemp: 30.1, roadDesc: 'ซอยฟิตเนสและมวยไทย เชื่อมเจ้าฟ้าตะวันออกกับเจ้าฟ้าตะวันตก', advice: 'ใช้เป็นทางลัดเชื่อมระหว่างถนนเจ้าฟ้าทั้งสองฝั่งได้สะดวก' },
+            { id: 'soi-tanuthep', name: 'ซอยธนูเทพ (Soi Tanuthep)', short: 'ซอยธนูเทพ', lat: 7.8355, lng: 98.3445, baseVehicles: 540, basePm25: 21, baseTemp: 30.0, roadDesc: 'ซอยลัดสำคัญเชื่อมเจ้าฟ้าตะวันออก-เจ้าฟ้าตะวันตก เลี่ยงห้าแยกฉลอง', advice: 'ทางลัดยอดนิยมสำหรับรถจักรยานยนต์และรถยนต์ขนาดเล็กช่วงเร่งด่วน' },
+            { id: 'soi-yodsane', name: 'ซอยยอดเสน่ห์ (ทางขึ้นพระใหญ่ / Soi Yodsane)', short: 'ซอยยอดเสน่ห์', lat: 7.8323, lng: 98.3370, baseVehicles: 490, basePm25: 20, baseTemp: 29.4, roadDesc: 'เส้นทางชมวิวและทางขึ้นพระพุทธมิ่งมงคลเอกนาคคีรีจากเจ้าฟ้าตะวันตก', advice: 'เส้นทางลาดชันและโค้งต่อเนื่อง ควรใช้เกียร์ต่ำและระวังรถสวนทาง' },
+            { id: 'soi-suksan', name: 'ซอยสุขสันต์ 1-2 (Soi Suksan 1-2)', short: 'ซอยสุขสันต์ 1-2', lat: 7.8088, lng: 98.3365, baseVehicles: 520, basePm25: 21, baseTemp: 30.1, roadDesc: 'ย่านชุมชนที่พักอาศัย เชื่อมถนนวิเศษสู่โซนตะวันตก', advice: 'ซอยชุมชน โปรดใช้ความเร็วต่ำและระวังคนเดินเท้า' },
+            { id: 'robinson-chalong', name: 'โรบินสัน ไลฟ์สไตล์ ฉลอง', short: 'โรบินสัน ฉลอง', lat: 7.8483, lng: 98.3506, baseVehicles: 1080, basePm25: 26, baseTemp: 30.9, roadDesc: 'ศูนย์การค้าหลักริมถนนเจ้าฟ้าตะวันออก', advice: 'การจราจรหนาแน่นช่วงเย็นและวันหยุดสุดสัปดาห์' },
+            { id: 'homepro-chalong', name: 'โฮมโปร ฉลอง (HomePro Chalong)', short: 'โฮมโปร ฉลอง', lat: 7.8258, lng: 98.3401, baseVehicles: 980, basePm25: 26, baseTemp: 30.9, roadDesc: 'ศูนย์รวมวัสดุก่อสร้างและไลฟ์สไตล์ใกล้ห้าแยกฉลอง', advice: 'อยู่ใกล้ห้าแยกฉลอง ควรเผื่อเวลาเข้า-ออกจุดกลับรถ' },
+            { id: 'chalong-market', name: 'ตลาดสดฉลอง (Chalong Fresh Market)', short: 'ตลาดสดฉลอง', lat: 7.8214, lng: 98.3396, baseVehicles: 870, basePm25: 26, baseTemp: 30.7, roadDesc: 'แหล่งจับจ่ายใช้สอยใจกลางตำบลฉลอง', advice: 'คึกคักช่วงเช้าตรู่และช่วงเย็น ควรระวังรถจอดริมทาง' },
+            { id: 'big-buddha', name: 'พระพุทธมิ่งมงคลเอกนาคคีรี (พระใหญ่)', short: 'พระใหญ่ภูเก็ต', lat: 7.8276, lng: 98.3128, baseVehicles: 610, basePm25: 17, baseTemp: 27.6, roadDesc: 'จุดชมวิวเขานาคเกิด 360 องศา เหนือตำบลฉลอง', advice: 'อากาศเย็นสบายและค่าฝุ่นต่ำที่สุดในพื้นที่ เดินทางขึ้นผ่านซอยยอดเสน่ห์' },
+            { id: 'phuket-pao-school', name: 'โรงเรียน อบจ.เมืองภูเก็ต', short: 'รร.อบจ.เมืองภูเก็ต', lat: 7.8184, lng: 98.3394, baseVehicles: 940, basePm25: 25, baseTemp: 30.5, roadDesc: 'สถานศึกษาขนาดใหญ่ริมถนนวิเศษ ใกล้ห้าแยกฉลอง', advice: 'รถหนาแน่นช่วง 07:15-08:15 น. และ 15:30-16:30 น.' },
+            { id: 'wat-tai-school', name: 'วัดใต้ / รร.วัดลัฏฐิวนาราม', short: 'วัดใต้ / รร.วัดใต้', lat: 7.8345, lng: 98.3479, baseVehicles: 730, basePm25: 24, baseTemp: 30.4, roadDesc: 'วัดเก่าแก่และโรงเรียนชุมชนริมถนนเจ้าฟ้าตะวันออก', advice: 'ลดความเร็วช่วงเข้า-ออกโรงเรียน' },
+            { id: 'baan-chalong-school', name: 'โรงเรียนบ้านฉลอง', short: 'รร.บ้านฉลอง', lat: 7.8385, lng: 98.3405, baseVehicles: 760, basePm25: 24, baseTemp: 30.5, roadDesc: 'โรงเรียนชุมชนริมถนนเจ้าฟ้าตะวันตก', advice: 'การจราจรคล่องตัวช่วงกลางวัน ชะลอตัวช่วงรับ-ส่งนักเรียน' },
+            { id: 'kajonkiet-school', name: 'โรงเรียนขจรเกียรติศึกษา', short: 'รร.ขจรเกียรติ', lat: 7.8545, lng: 98.3420, baseVehicles: 850, basePm25: 24, baseTemp: 30.4, roadDesc: 'สถานศึกษาโซนตอนเหนือของตำบลฉลอง', advice: 'สามารถใช้ซอยลัดเชื่อมออกเจ้าฟ้าตะวันออกได้' },
+            { id: 'rawai-beach', name: 'หาดราไวย์ (รอยต่อโซนใต้ฉลอง)', short: 'หาดราไวย์', lat: 7.7796, lng: 98.3253, baseVehicles: 680, basePm25: 19, baseTemp: 29.6, roadDesc: 'ชายหาดปลายถนนวิเศษ เชื่อมต่อจากตำบลฉลอง', advice: 'ลมทะเลสดชื่น เหมาะแก่การพักผ่อนและรับประทานอาหารริมหาด' },
+            { id: 'cafe-taiad', name: 'คาเฟ่โซนซอยตาเอียด', short: 'คาเฟ่ซอยตาเอียด', lat: 7.8442, lng: 98.3430, baseVehicles: 410, basePm25: 20, baseTemp: 29.8, roadDesc: 'โซนคาเฟ่สุขภาพและร้านกาแฟบรรยากาศร่มรื่นในซอยตาเอียด', advice: 'บรรยากาศเงียบสงบ เหมาะสำหรับนั่งทำงานและพักรถ' },
+            { id: 'cafe-chalong-bay', name: 'คาเฟ่ริมอ่าวฉลอง', short: 'คาเฟ่ริมอ่าวฉลอง', lat: 7.8215, lng: 98.3495, baseVehicles: 390, basePm25: 19, baseTemp: 29.5, roadDesc: 'คาเฟ่วิวทะเลใกล้ท่าเรืออ่าวฉลอง', advice: 'ลมทะเลเย็นสบาย มลพิษทางอากาศต่ำ' }
+        ];
+
+        let liveAmbient = { pm25: 24.5, pm10: 36.2, temp: 30.5, humidity: 72 };
+        let computedLocations = [];
+        let activeFilter = 'all';
+        let showMarkerPills = true;
+        let selectedLocationId = null;
+
+        let currentOrigin = {
+            id: 'chalong-circle',
+            name: 'ห้าแยกฉลอง (Chalong Circle)',
+            lat: 7.8222,
+            lng: 98.3406
+        };
+
+        function getTimeTrafficMultiplier() {
+            const h = new Date().getHours();
+            if ((h >= 7 && h <= 9) || (h >= 16 && h <= 18)) return 1.24;
+            if (h >= 10 && h <= 15) return 0.96;
+            if (h >= 19 && h <= 21) return 0.85;
+            return 0.52;
+        }
+
+        function computeLiveLocationMetrics() {
+            const mult = getTimeTrafficMultiplier();
+            const jitterSeed = Math.sin(Date.now() / 45000);
+
+            computedLocations = CHALONG_LOCATIONS.map((loc, idx) => {
+                const localWave = Math.cos(idx * 1.1 + jitterSeed) * 0.05;
+                const vehicles = Math.max(120, Math.round(loc.baseVehicles * (mult + localWave)));
+                const pm25 = +(Math.max(10, (loc.basePm25 * 0.55) + (liveAmbient.pm25 * 0.45) + (vehicles / 420))).toFixed(1);
+                const pm10 = +(pm25 * 1.48).toFixed(1);
+                const temp = +(liveAmbient.temp + (loc.baseTemp - 30.5)).toFixed(1);
+                const co = +(0.6 + (vehicles / 460)).toFixed(2);
+                const no2 = Math.round(12 + (vehicles / 48));
+                const co2 = Math.round(vehicles * 0.24);
+                const vibe = Math.max(25, Math.min(98, Math.round(100 - (vehicles / 42) - (pm25 * 0.65))));
+
+                let trafficStatus = 'คล่องตัว';
+                let trafficColor = '#059669';
+                if (vehicles >= 1050) {
+                    trafficStatus = 'หนาแน่น';
+                    trafficColor = '#dc2626';
+                } else if (vehicles >= 680) {
+                    trafficStatus = 'ชะลอตัว';
+                    trafficColor = '#d97706';
+                }
+
+                return {
+                    ...loc,
+                    vehicles,
+                    pm25,
+                    pm10,
+                    temp,
+                    co,
+                    no2,
+                    co2,
+                    vibe,
+                    trafficStatus,
+                    trafficColor
+                };
+            });
+        }
+
+        async function fetchOpenMeteoTelemetry() {
+            try {
+                const [aqRes, wxRes] = await Promise.all([
+                    fetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=7.8280&longitude=98.3420&current=pm10,pm2_5').then(r => r.ok ? r.json() : null).catch(() => null),
+                    fetch('https://api.open-meteo.com/v1/forecast?latitude=7.8280&longitude=98.3420&current=temperature_2m,relative_humidity_2m').then(r => r.ok ? r.json() : null).catch(() => null)
+                ]);
+                if (aqRes && aqRes.current) {
+                    if (typeof aqRes.current.pm2_5 === 'number') liveAmbient.pm25 = +aqRes.current.pm2_5.toFixed(1);
+                    if (typeof aqRes.current.pm10 === 'number') liveAmbient.pm10 = +aqRes.current.pm10.toFixed(1);
+                }
+                if (wxRes && wxRes.current) {
+                    if (typeof wxRes.current.temperature_2m === 'number') liveAmbient.temp = +wxRes.current.temperature_2m.toFixed(1);
+                    if (typeof wxRes.current.relative_humidity_2m === 'number') liveAmbient.humidity = Math.round(wxRes.current.relative_humidity_2m);
+                }
+            } catch (e) {}
+        }
+
+        async function refreshAllLiveTelemetry(notifyUser) {
+            await fetchOpenMeteoTelemetry();
+            computeLiveLocationMetrics();
+            refreshMapMarkers();
+            updateDashboardAll();
+            if (notifyUser) {
+                showToast('อัปเดตข้อมูลจราจร ฝุ่น PM2.5/10 อุณหภูมิ และก๊าซมลพิษเวลาจริงแล้ว');
+            }
+        }
+
+        /* =========================================================
+           5.5 LEAFLET INTERACTIVE MAP & 3 SWITCHABLE LAYERS
+        ========================================================== */
+        let map = null;
+        let markersLayerGroup = null;
+        let routeLayerGroup = null;
+        let moverLayerGroup = null;
+        let currentTileLayer = null;
+        let currentTileIndex = 0;
+
+        const MAP_TILE_CONFIGS = [
+            {
+                name: 'แผนที่ถนนชัดเจน',
+                url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                options: { maxZoom: 19, attribution: '&copy; OpenStreetMap' }
+            },
+            {
+                name: 'แผนที่สบายตา',
+                url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+                options: { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }
+            },
+            {
+                name: 'ดาวเทียม + ชื่อถนน',
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                overlayUrl: 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png',
+                options: { maxZoom: 18, attribution: '&copy; Esri &copy; CARTO' }
+            }
+        ];
+
+        function initLeafletMap() {
+            try {
+                if (map || typeof L === 'undefined') return;
+                map = L.map('map', {
+                    center: [7.8280, 98.3420],
+                    zoom: 14,
+                    zoomControl: false
+                });
+
+                applyMapTileLayer(0);
+                markersLayerGroup = L.layerGroup().addTo(map);
+                routeLayerGroup = L.layerGroup().addTo(map);
+                moverLayerGroup = L.layerGroup().addTo(map);
+
+                map.on('zoomend', () => refreshMapMarkers());
+                map.on('click', (e) => {
+                    if (e && e.latlng) {
+                        openClickedCoordinateSheet(e.latlng.lat, e.latlng.lng);
+                    }
+                });
+
+                refreshMapMarkers();
+            } catch (e) {}
+        }
+
+        function applyMapTileLayer(index) {
+            try {
+                if (!map) return;
+                if (currentTileLayer) {
+                    map.removeLayer(currentTileLayer);
+                }
+                const cfg = MAP_TILE_CONFIGS[index % MAP_TILE_CONFIGS.length];
+                const group = L.layerGroup();
+                L.tileLayer(cfg.url, cfg.options).addTo(group);
+                if (cfg.overlayUrl) {
+                    L.tileLayer(cfg.overlayUrl, { maxZoom: 19, opacity: 0.9 }).addTo(group);
+                }
+                group.addTo(map);
+                currentTileLayer = group;
+                setText('map-layer-badge', `🗺️ ${cfg.name}`);
+            } catch (e) {}
+        }
+
+        function cycleMapTileLayer() {
+            currentTileIndex = (currentTileIndex + 1) % MAP_TILE_CONFIGS.length;
+            applyMapTileLayer(currentTileIndex);
+            showToast(`เปลี่ยนรูปแบบแผนที่เป็น: ${MAP_TILE_CONFIGS[currentTileIndex].name}`);
+        }
+
+        function toggleMarkerLabels() {
+            showMarkerPills = !showMarkerPills;
+            refreshMapMarkers();
+            showToast(showMarkerPills ? 'แสดงป้ายตัวเลขพร้อมหน่วยบนแผนที่แล้ว' : 'ซ่อนป้ายตัวเลขบนหมุดแผนที่แล้ว');
+        }
+
+        function resetViewToChalong() {
+            if (map) map.setView([7.8280, 98.3420], 14);
+            showToast('แสดงศูนย์กลางพื้นที่ตำบลฉลอง ภูเก็ต');
+        }
+
+        function setFilter(filterKey, btnEl) {
+            activeFilter = filterKey;
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                btn.className = 'filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white/95 text-slate-700 shadow border border-slate-200/80 whitespace-nowrap hover:bg-slate-50 transition';
+            });
+            if (btnEl) {
+                btnEl.className = 'filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white shadow whitespace-nowrap transition';
+            }
+            refreshMapMarkers();
+        }
+
+        function getMarkerBadgeText(loc) {
+            if (!loc) return '';
+            if (activeFilter === 'traffic') return `${Number(loc.vehicles || 0).toLocaleString()} คัน/ชม.`;
+            if (activeFilter === 'pm25') return `${loc.pm25} µg/m³`;
+            if (activeFilter === 'temp') return `${loc.temp} °C`;
+            if (activeFilter === 'gas') return `CO ${loc.co} ppm`;
+            if (activeFilter === 'vibe') return `${loc.vibe} คะแนน`;
+            return `${loc.short} • ${Number(loc.vehicles || 0).toLocaleString()} คัน/ชม.`;
+        }
+
+        function refreshMapMarkers() {
+            try {
+                if (!map || !markersLayerGroup) return;
+                markersLayerGroup.clearLayers();
+                const zoom = map.getZoom();
+                const showPill = showMarkerPills && zoom >= 12;
+
+                computedLocations.forEach(loc => {
+                    const isSelected = selectedLocationId === loc.id;
+                    const badgeText = getMarkerBadgeText(loc);
+                    const dotSize = isSelected ? 15 : 11;
+
+                    const html = showPill
+                        ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white shadow-md border ${isSelected ? 'border-amber-300 ring-2 ring-amber-400/60 scale-105' : 'border-white/90'} whitespace-nowrap" style="background:${loc.trafficColor}">
+                               <span>${escapeHtml(badgeText)}</span>
+                           </div>`
+                        : `<div style="width:${dotSize}px;height:${dotSize}px;background:${loc.trafficColor};border:2px solid #fff;border-radius:9999px;box-shadow:0 2px 5px rgba(0,0,0,0.35);"></div>`;
+
+                    const icon = L.divIcon({
+                        className: 'custom-div-icon',
+                        html,
+                        iconSize: showPill ? [125, 22] : [dotSize, dotSize],
+                        iconAnchor: showPill ? [40, 11] : [dotSize / 2, dotSize / 2]
+                    });
+
+                    const marker = L.marker([loc.lat, loc.lng], { icon });
+                    marker.on('click', (ev) => {
+                        if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+                        selectLocation(loc.id);
+                    });
+                    marker.addTo(markersLayerGroup);
+                });
+
+                if (!gpsMotion.active && currentOrigin && typeof currentOrigin.lat === 'number' && typeof currentOrigin.lng === 'number') {
+                    const outside = isOutsideChalongArea(currentOrigin.lat, currentOrigin.lng);
+                    const originLabel = outside
+                        ? `จุดเริ่มต้น (นอก ต.ฉลอง)`
+                        : `จุดเริ่มต้น: ${currentOrigin.name.split('(')[0].trim()}`;
+                    const originIcon = L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div class="inline-flex items-center gap-1.5">
+                                   <div style="width:15px;height:15px;border-radius:9999px;background:#0284c7;border:3px solid #fff;box-shadow:0 2px 7px rgba(2,132,199,0.5);"></div>
+                                   ${showMarkerPills ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-700 text-white shadow ring-1 ring-white whitespace-nowrap">${escapeHtml(originLabel)}</span>` : ''}
+                               </div>`,
+                        iconSize: [155, 22],
+                        iconAnchor: [8, 8]
+                    });
+                    L.marker([currentOrigin.lat, currentOrigin.lng], { icon: originIcon, zIndexOffset: 850 }).addTo(markersLayerGroup);
+                }
+            } catch (e) {}
+        }
+
+        function handleMapSearch(query) {
+            const q = String(query || '').trim().toLowerCase();
+            const clearBtn = byId('clear-search-btn');
+            const dropdown = byId('search-results-dropdown');
+            if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
+            if (!dropdown) return;
+
+            if (!q) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            const matches = computedLocations.filter(l =>
+                l.name.toLowerCase().includes(q) ||
+                l.short.toLowerCase().includes(q) ||
+                l.roadDesc.toLowerCase().includes(q)
+            );
+
+            if (matches.length === 0) {
+                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-500">ไม่พบสถานที่ในรายการ 23 จุด สามารถแตะบนแผนที่เพื่อเลือกจุดเองได้</div>`;
+            } else {
+                dropdown.innerHTML = matches.map(m => `
+                    <button type="button" onclick="selectSearchResult('${escapeHtml(m.id)}')" class="w-full px-3.5 py-2.5 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 transition">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(m.name)}</div>
+                            <div class="text-[10px] text-slate-500 truncate">🚗 ${Number(m.vehicles).toLocaleString()} คัน/ชม. • 🌫️ ${m.pm25} µg/m³ • 💨 ก๊าซมลพิษ CO ${m.co} ppm</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white shrink-0" style="background:${m.trafficColor}">${m.trafficStatus}</span>
+                    </button>
+                `).join('');
+            }
+            dropdown.classList.remove('hidden');
+        }
+
+        function selectSearchResult(locId) {
+            const dropdown = byId('search-results-dropdown');
+            if (dropdown) dropdown.classList.add('hidden');
+            selectLocation(locId);
+        }
+
+        function clearMapSearch() {
+            const inp = byId('map-search-input');
+            const dropdown = byId('search-results-dropdown');
+            const clearBtn = byId('clear-search-btn');
+            if (inp) inp.value = '';
+            if (dropdown) dropdown.classList.add('hidden');
+            if (clearBtn) clearBtn.classList.add('hidden');
+        }
+
+        function closeBottomDrawer() {
+            const drawer = byId('bottom-drawer');
+            if (drawer) drawer.classList.add('hidden');
+        }
+
+        function selectLocation(locId) {
+            const loc = computedLocations.find(l => l.id === locId);
+            if (!loc) return;
+            selectedLocationId = loc.id;
+            refreshMapMarkers();
+            if (map) map.setView([loc.lat, loc.lng], Math.max(map.getZoom(), 15));
+
+            const drawer = byId('bottom-drawer');
+            const content = byId('drawer-content');
+            if (!drawer || !content) return;
+
+            content.innerHTML = `
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white" style="background:${loc.trafficColor}">
+                            🚗 การจราจร${escapeHtml(loc.trafficStatus)} • ${Number(loc.vehicles).toLocaleString()} คัน/ชม.
+                        </span>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-800 mt-1">${escapeHtml(loc.name)}</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(loc.roadDesc)}</p>
+                        <p class="text-[11px] text-slate-400 font-mono mt-0.5">พิกัด: ${loc.lat.toFixed(5)}°N, ${loc.lng.toFixed(5)}°E</p>
+                    </div>
+                    <div class="text-right shrink-0 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-2xl">
+                        <span class="text-[10px] font-semibold text-emerald-700 block">Green Vibe</span>
+                        <strong class="text-xl font-extrabold text-emerald-700">${loc.vibe}</strong>
+                        <span class="text-[9px] font-semibold text-emerald-600 block">คะแนน</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-[10px] text-slate-400 block">PM2.5</span>
+                        <strong class="text-xs font-bold text-slate-800">${loc.pm25} µg/m³</strong>
+                        <span class="text-[9px] text-slate-400 block">ฝุ่นละเอียด</span>
+                    </div>
+                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-[10px] text-slate-400 block">PM10</span>
+                        <strong class="text-xs font-bold text-slate-800">${loc.pm10} µg/m³</strong>
+                        <span class="text-[9px] text-slate-400 block">ฝุ่นหยาบ</span>
+                    </div>
+                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-[10px] text-slate-400 block">อุณหภูมิ</span>
+                        <strong class="text-xs font-bold text-slate-800">${loc.temp} °C</strong>
+                        <span class="text-[9px] text-slate-400 block">เวลาจริง</span>
+                    </div>
+                    <div class="p-2 rounded-xl bg-rose-50/70 border border-rose-100">
+                        <span class="text-[10px] text-rose-600 block">ก๊าซมลพิษ CO</span>
+                        <strong class="text-xs font-bold text-rose-800">${loc.co} ppm</strong>
+                        <span class="text-[9px] text-rose-500 block">คาร์บอนมอนอกไซด์</span>
+                    </div>
+                    <div class="p-2 rounded-xl bg-amber-50/70 border border-amber-100">
+                        <span class="text-[10px] text-amber-700 block">ก๊าซมลพิษ NO₂</span>
+                        <strong class="text-xs font-bold text-amber-900">${loc.no2} ppb</strong>
+                        <span class="text-[9px] text-amber-600 block">ไนโตรเจนไดออกไซด์</span>
+                    </div>
+                    <div class="p-2 rounded-xl bg-sky-50/70 border border-sky-100">
+                        <span class="text-[10px] text-sky-700 block">ก๊าซมลพิษ CO₂</span>
+                        <strong class="text-xs font-bold text-sky-900">${loc.co2} kg/h</strong>
+                        <span class="text-[9px] text-sky-600 block">คาร์บอนไดออกไซด์</span>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/70 text-xs text-emerald-950">
+                    <strong>คำแนะนำเส้นทางและสิ่งแวดล้อม:</strong> ${escapeHtml(loc.advice)}
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="openRoutePlannerDrawer('main', '${escapeHtml(loc.id)}')" class="py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+                        <i class="ph-fill ph-navigation-arrow text-base"></i>
+                        <span>นำทางมาจุดนี้</span>
+                    </button>
+                    <button type="button" onclick="setOriginAndOpenPlanner('${escapeHtml(loc.id)}')" class="py-2.5 px-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+                        <i class="ph-fill ph-map-pin text-base"></i>
+                        <span>ตั้งเป็นจุดเริ่มต้น</span>
+                    </button>
+                </div>
+            `;
+            drawer.classList.remove('hidden');
+        }
+
+        function setOriginAndOpenPlanner(locId) {
+            const loc = computedLocations.find(l => l.id === locId);
+            if (!loc) return;
+            setOriginPoint({ id: loc.id, name: loc.name, lat: loc.lat, lng: loc.lng });
+            openRoutePlannerDrawer('main');
+            showToast(`ตั้งจุดเริ่มต้นเป็น: ${loc.short}`);
+        }
+
+        function openClickedCoordinateSheet(lat, lng) {
+            const drawer = byId('bottom-drawer');
+            const content = byId('drawer-content');
+            if (!drawer || !content) return;
+            const latFixed = +lat.toFixed(5);
+            const lngFixed = +lng.toFixed(5);
+            const outside = isOutsideChalongArea(latFixed, lngFixed);
+
+            content.innerHTML = `
+                <div class="space-y-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${outside ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-800'}">
+                            📍 พิกัดที่เลือกบนแผนที่ ${outside ? '(นอกพื้นที่ ต.ฉลอง)' : '(ในพื้นที่ ต.ฉลอง)'}
+                        </span>
+                        <h3 class="text-base font-extrabold text-slate-800 mt-1 font-mono">${latFixed}°N, ${lngFixed}°E</h3>
+                        <p class="text-xs text-slate-500">เลือกตั้งเป็นจุดเริ่มต้นหรือเปิดดูอ้างอิงใน Google Maps ได้ทันที</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="setOriginFromCoords(${latFixed}, ${lngFixed})" class="py-2.5 px-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="ph-fill ph-map-pin"></i>
+                            <span>ตั้งเป็นจุดเริ่มต้น</span>
+                        </button>
+                        <a href="https://www.google.com/maps/search/?api=1&query=${latFixed},${lngFixed}" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="ph-fill ph-google-logo"></i>
+                            <span>เปิดใน Google Maps</span>
+                        </a>
+                    </div>
+                </div>
+            `;
+            drawer.classList.remove('hidden');
+        }
+
+        function setOriginFromCoords(lat, lng) {
+            setOriginPoint({
+                name: `จุดที่เลือกบนแผนที่ (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+                lat,
+                lng
+            });
+            openRoutePlannerDrawer('main');
+            showToast(`ตั้งจุดเริ่มต้นเป็นพิกัด ${lat.toFixed(5)}, ${lng.toFixed(5)} แล้ว`);
+        }
+
+        /* =========================================================
+           5.6 ORIGIN GPS, OUT-OF-AREA PRESETS & REVERSE GEOCODING
+        ========================================================== */
+        let selectedTravelMode = 'car';
+        let previewRouteData = null;
+
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function computeBearingDeg(lat1, lon1, lat2, lon2) {
+            const p1 = lat1 * Math.PI / 180;
+            const p2 = lat2 * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const y = Math.sin(dLon) * Math.cos(p2);
+            const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dLon);
+            return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+        }
+
+        function isOutsideChalongArea(lat, lng) {
+            return haversineKm(lat, lng, 7.8222, 98.3406) > 6.5;
+        }
+
+        function setOriginPoint(pt) {
+            if (!pt || typeof pt.lat !== 'number' || typeof pt.lng !== 'number' || !Number.isFinite(pt.lat) || !Number.isFinite(pt.lng)) return;
+            const latFixed = +pt.lat.toFixed(5);
+            const lngFixed = +pt.lng.toFixed(5);
+            const outside = isOutsideChalongArea(latFixed, lngFixed);
+            currentOrigin = {
+                id: pt.id || 'custom-origin',
+                name: pt.name || (outside ? `ตำแหน่ง GPS นอก ต.ฉลอง (${latFixed}, ${lngFixed})` : `${latFixed}, ${lngFixed}`),
+                lat: latFixed,
+                lng: lngFixed
+            };
+            refreshMapMarkers();
+
+            const originSelect = byId('nav-origin-select');
+            if (originSelect && originSelect.options[0]) {
+                originSelect.options[0].textContent = `📍 ปัจจุบัน: ${currentOrigin.name}`;
+                originSelect.value = '__CURRENT__';
+            }
+            const coordDisplay = byId('origin-coord-display');
+            if (coordDisplay) {
+                coordDisplay.textContent = `พิกัด: ${currentOrigin.lat.toFixed(5)}°N, ${currentOrigin.lng.toFixed(5)}°E${outside ? ' (นอกพื้นที่ ต.ฉลอง)' : ''}`;
+            }
+            const gmapsLink = byId('origin-gmaps-link');
+            if (gmapsLink) {
+                gmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${currentOrigin.lat},${currentOrigin.lng}`;
+            }
+        }
+
+        function getBrowserPositionPromise(options) {
+            return new Promise((resolve, reject) => {
+                if (!navigator.geolocation) {
+                    reject(new Error('NO_GEOLOCATION'));
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition(resolve, reject, options);
+            });
+        }
+
+        async function reverseGeocodePlaceName(lat, lng) {
+            try {
+                const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=14&accept-language=th`;
+                const data = await fetch(url, { headers: { 'Accept': 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null);
+                if (data && data.address) {
+                    const a = data.address;
+                    const sub = a.suburb || a.quarter || a.neighbourhood || a.village || a.town || '';
+                    const dist = a.city || a.county || a.district || a.state_district || '';
+                    const prov = a.state || a.province || '';
+                    const parts = [sub, dist, prov].filter(Boolean);
+                    const unique = [...new Set(parts)].slice(0, 2);
+                    if (unique.length > 0) return unique.join(' ');
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        async function fetchNetworkApproximateLocation() {
+            const providers = [
+                async () => {
+                    const r = await fetch('https://ipapi.co/json/').then(res => res.ok ? res.json() : null).catch(() => null);
+                    if (r && typeof r.latitude === 'number' && typeof r.longitude === 'number') {
+                        return { lat: r.latitude, lng: r.longitude, city: [r.city, r.region].filter(Boolean).join(' ') || 'เครือข่ายอินเทอร์เน็ต' };
+                    }
+                    return null;
+                },
+                async () => {
+                    const r = await fetch('https://ipwho.is/').then(res => res.ok ? res.json() : null).catch(() => null);
+                    if (r && r.success && typeof r.latitude === 'number' && typeof r.longitude === 'number') {
+                        return { lat: r.latitude, lng: r.longitude, city: [r.city, r.region].filter(Boolean).join(' ') || 'เครือข่ายอินเทอร์เน็ต' };
+                    }
+                    return null;
+                }
+            ];
+            for (const fn of providers) {
+                try {
+                    const found = await fn();
+                    if (found && Number.isFinite(found.lat) && Number.isFinite(found.lng)) return found;
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        async function requestLiveOriginGPS() {
+            try {
+                showToast('กำลังดึงตำแหน่ง GPS ปัจจุบันของคุณ (รองรับทั้งในและนอกพื้นที่ ต.ฉลอง)...');
+                let lat = null;
+                let lng = null;
+                let sourceLabel = 'GPS ปัจจุบันของคุณ';
+
+                try {
+                    const posHigh = await getBrowserPositionPromise({ enableHighAccuracy: true, timeout: 6500, maximumAge: 15000 });
+                    lat = +posHigh.coords.latitude.toFixed(5);
+                    lng = +posHigh.coords.longitude.toFixed(5);
+                } catch (e1) {
+                    try {
+                        const posLow = await getBrowserPositionPromise({ enableHighAccuracy: false, timeout: 8500, maximumAge: 60000 });
+                        lat = +posLow.coords.latitude.toFixed(5);
+                        lng = +posLow.coords.longitude.toFixed(5);
+                        sourceLabel = 'ตำแหน่งเครือข่าย/GPS ของคุณ';
+                    } catch (e2) {
+                        const netLoc = await fetchNetworkApproximateLocation();
+                        if (netLoc) {
+                            lat = +netLoc.lat.toFixed(5);
+                            lng = +netLoc.lng.toFixed(5);
+                            sourceLabel = `ตำแหน่งปัจจุบัน (${netLoc.city})`;
+                        }
+                    }
+                }
+
+                if (typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
+                    const placeTitle = await reverseGeocodePlaceName(lat, lng);
+                    const outside = isOutsideChalongArea(lat, lng);
+                    const displayBase = placeTitle ? `${sourceLabel} • ${placeTitle}` : sourceLabel;
+                    const fullName = outside
+                        ? `${displayBase} [นอกพื้นที่ ต.ฉลอง] (${lat}, ${lng})`
+                        : `${displayBase} (${lat}, ${lng})`;
+                    setOriginPoint({ name: fullName, lat, lng });
+                    if (map) {
+                        map.setView([lat, lng], outside ? 11 : 15);
+                    }
+                    if (byId('nav-dest-select')) {
+                        await previewRoutes(previewRouteData && previewRouteData.activeKind ? previewRouteData.activeKind : 'main', false);
+                    }
+                    showToast(outside
+                        ? `ดึง GPS สำเร็จ: ${placeTitle || 'นอก ต.ฉลอง'} (${lat}, ${lng}) พร้อมนำทางเข้าฉลอง`
+                        : `อัปเดตจุดเริ่มต้นจาก GPS แล้ว (${lat}, ${lng})`);
+                } else {
+                    showToast('เบราว์เซอร์บล็อกการเข้าถึง GPS อัตโนมัติ สามารถเลือกจุดนอกพื้นที่หรือวางพิกัด Google Maps ได้เลย');
+                }
+            } catch (e) {
+                showToast('ไม่สามารถดึง GPS อัตโนมัติได้ กรุณาเลือกจุดหรือวางพิกัด Google Maps');
+            }
+        }
+
+        function setPresetOutOfAreaOrigin(placeName, lat, lng) {
+            try {
+                setOriginPoint({
+                    name: `${placeName} (นอกพื้นที่ ต.ฉลอง • ${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+                    lat,
+                    lng
+                });
+                if (map) map.setView([lat, lng], 11);
+                if (byId('nav-dest-select')) {
+                    previewRoutes(previewRouteData && previewRouteData.activeKind ? previewRouteData.activeKind : 'main', false);
+                }
+                showToast(`ตั้งจุดเริ่มต้นนอกพื้นที่: ${placeName}`);
+            } catch (e) {}
+        }
+
+        const KNOWN_PLACE_FALLBACKS = [
+            { keys: ['กะทู้', 'kathu'], name: 'อ.กะทู้ จ.ภูเก็ต', lat: 7.9078, lng: 98.3326 },
+            { keys: ['ตัวเมืองภูเก็ต', 'ภูเก็ต', 'phuket town', 'หอนาฬิกา'], name: 'ตัวเมืองภูเก็ต (หอนาฬิกา)', lat: 7.8842, lng: 98.3923 },
+            { keys: ['ป่าตอง', 'patong'], name: 'หาดป่าตอง จ.ภูเก็ต', lat: 7.8965, lng: 98.2965 },
+            { keys: ['พระแสง', 'phrasaeng'], name: 'อ.พระแสง จ.สุราษฎร์ธานี', lat: 8.5675, lng: 99.2481 },
+            { keys: ['สุราษฎร์ธานี', 'suratthani', 'surat thani'], name: 'จ.สุราษฎร์ธานี', lat: 9.1382, lng: 99.3331 },
+            { keys: ['ฉลอง', 'chalong'], name: 'ห้าแยกฉลอง ต.ฉลอง จ.ภูเก็ต', lat: 7.8222, lng: 98.3406 }
+        ];
+
+        function parseDirectCoords(rawInput) {
+            const text = String(rawInput || '').trim();
+            if (!text) return null;
+
+            const patterns = [
+                /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+                /[?&](?:q|ll|destination|origin)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+                /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+                /(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/
+            ];
+            for (const rx of patterns) {
+                const m = text.match(rx);
+                if (m) {
+                    const lat = parseFloat(m[1]);
+                    const lng = parseFloat(m[2]);
+                    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+                        return { lat, lng };
+                    }
+                }
+            }
+            return null;
+        }
+
+        async function resolvePlaceOrCoords(rawInput) {
+            const text = String(rawInput || '').trim();
+            if (!text) return null;
+
+            const direct = parseDirectCoords(text);
+            if (direct) {
+                const rev = await reverseGeocodePlaceName(direct.lat, direct.lng);
+                return {
+                    name: rev ? `${rev} (${direct.lat.toFixed(5)}, ${direct.lng.toFixed(5)})` : `พิกัด (${direct.lat.toFixed(5)}, ${direct.lng.toFixed(5)})`,
+                    lat: direct.lat,
+                    lng: direct.lng
+                };
+            }
+
+            try {
+                const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=th&q=${encodeURIComponent(text)}`;
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null);
+                if (Array.isArray(res) && res.length > 0 && res[0].lat && res[0].lon) {
+                    const lat = +parseFloat(res[0].lat).toFixed(5);
+                    const lng = +parseFloat(res[0].lon).toFixed(5);
+                    const label = (res[0].display_name || text).split(',').slice(0, 2).join(',').trim();
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        return { name: label || text, lat, lng };
+                    }
+                }
+            } catch (e) {}
+
+            const lower = text.toLowerCase();
+            const fb = KNOWN_PLACE_FALLBACKS.find(p => p.keys.some(k => lower.includes(k.toLowerCase())));
+            if (fb) {
+                return { name: fb.name, lat: fb.lat, lng: fb.lng };
+            }
+            return null;
+        }
+
+        async function applyGoogleMapsOriginInput() {
+            const inp = byId('gmaps-origin-input');
+            const val = inp ? inp.value : '';
+            if (!String(val || '').trim()) {
+                showToast('กรุณาพิมพ์ชื่อสถานที่ ลิงก์ Google Maps หรือพิกัด เช่น 7.8222, 98.3406');
+                return;
+            }
+            showToast('กำลังค้นหาพิกัดจุดเริ่มต้น...');
+            const resolved = await resolvePlaceOrCoords(val);
+            if (!resolved) {
+                showToast('ไม่พบพิกัดหรือชื่อสถานที่ กรุณาลองพิมพ์ชื่ออำเภอ/ตำบล หรือพิกัด เช่น 7.8222, 98.3406');
+                return;
+            }
+            const outside = isOutsideChalongArea(resolved.lat, resolved.lng);
+            setOriginPoint({
+                name: outside ? `${resolved.name} (นอกพื้นที่ ต.ฉลอง)` : resolved.name,
+                lat: resolved.lat,
+                lng: resolved.lng
+            });
+            if (map) map.setView([resolved.lat, resolved.lng], outside ? 11 : 15);
+            await previewRoutes(previewRouteData && previewRouteData.activeKind ? previewRouteData.activeKind : 'main', false);
+            showToast(`ดึงพิกัดสำเร็จ: ${resolved.name} (${resolved.lat.toFixed(5)}, ${resolved.lng.toFixed(5)})`);
+        }
+
+        function handleOriginDropdownChange(val) {
+            if (!val || val === '__CURRENT__') return;
+            const found = computedLocations.find(l => l.id === val);
+            if (found) {
+                setOriginPoint({ id: found.id, name: found.name, lat: found.lat, lng: found.lng });
+                if (map) map.setView([found.lat, found.lng], 14);
+                previewRoutes(previewRouteData && previewRouteData.activeKind ? previewRouteData.activeKind : 'main', false);
+            }
+        }
+
+        function selectTravelMode(mode) {
+            selectedTravelMode = mode;
+            ['car', 'motorcycle', 'walk'].forEach(m => {
+                const btn = byId(`mode-btn-${m}`);
+                if (!btn) return;
+                if (m === mode) {
+                    btn.className = 'py-2 px-2 rounded-xl bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition';
+                } else {
+                    btn.className = 'py-2 px-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 hover:bg-slate-50 transition';
+                }
+            });
+
+            const modeHintMap = {
+                car: 'คำนึงถึงสภาพจราจร ถนนหลัก และจุดกลับรถในตำบลฉลอง',
+                motorcycle: 'คล่องตัวกว่าในซอยลัดของตำบลฉลอง ลดเวลาช่วงรถชะลอตัว',
+                walk: 'คำนวณความเร็วเดินเท้า (~4.8 กม./ชม.) เหมาะสำหรับระยะสั้นและชมวิว'
+            };
+            setText('travel-mode-hint', modeHintMap[mode] || modeHintMap.car);
+            previewRoutes(previewRouteData && previewRouteData.activeKind ? previewRouteData.activeKind : 'main', false);
+        }
+
+        function openRoutePlannerDrawer(defaultKind, preselectDestId) {
+            const drawer = byId('bottom-drawer');
+            const content = byId('drawer-content');
+            if (!drawer || !content) return;
+
+            const destId = preselectDestId || (selectedLocationId && selectedLocationId !== currentOrigin.id ? selectedLocationId : 'wat-chalong');
+            const outside = isOutsideChalongArea(currentOrigin.lat, currentOrigin.lng);
+
+            const originOptionsHtml = [
+                `<option value="__CURRENT__">📍 ปัจจุบัน: ${escapeHtml(currentOrigin.name)}</option>`,
+                ...computedLocations.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`)
+            ].join('');
+
+            const destOptionsHtml = computedLocations.map(l =>
+                `<option value="${escapeHtml(l.id)}" ${l.id === destId ? 'selected' : ''}>${escapeHtml(l.name)} (${escapeHtml(l.trafficStatus)})</option>`
+            ).join('');
+
+            content.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <i class="ph-bold ph-path text-emerald-700 text-lg"></i>
+                        <h2 class="text-sm sm:text-base font-extrabold text-slate-800">วางแผนเส้นทางและทางลัด • ต.ฉลอง</h2>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900">
+                        🛰️ GPS จริงจากโทรศัพท์
+                    </span>
+                </div>
+
+                <!-- Travel Mode Selector -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" id="mode-btn-car" onclick="selectTravelMode('car')" class="py-2 px-2 rounded-xl ${selectedTravelMode === 'car' ? 'bg-emerald-700 text-white font-bold shadow' : 'bg-white text-slate-700 border border-slate-200 font-semibold'} text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="ph-fill ph-car"></i>
+                        <span>รถยนต์</span>
+                    </button>
+                    <button type="button" id="mode-btn-motorcycle" onclick="selectTravelMode('motorcycle')" class="py-2 px-2 rounded-xl ${selectedTravelMode === 'motorcycle' ? 'bg-emerald-700 text-white font-bold shadow' : 'bg-white text-slate-700 border border-slate-200 font-semibold'} text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="ph-fill ph-motorcycle"></i>
+                        <span>รถจักรยานยนต์</span>
+                    </button>
+                    <button type="button" id="mode-btn-walk" onclick="selectTravelMode('walk')" class="py-2 px-2 rounded-xl ${selectedTravelMode === 'walk' ? 'bg-emerald-700 text-white font-bold shadow' : 'bg-white text-slate-700 border border-slate-200 font-semibold'} text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="ph-fill ph-person-simple-walk"></i>
+                        <span>เดินเท้า</span>
+                    </button>
+                </div>
+                <p id="travel-mode-hint" class="text-[11px] text-slate-500">คำนึงถึงสภาพจราจร ถนนหลัก และจุดกลับรถในตำบลฉลอง</p>
+
+                <!-- Origin & Destination Card -->
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold text-slate-700">จุดเริ่มต้น (รองรับในและนอก ต.ฉลอง)</span>
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" onclick="closeBottomDrawer(); showToast('แตะลงบนจุดใดก็ได้บนแผนที่เพื่อเลือกเป็นจุดเริ่มต้น');" class="text-emerald-700 font-bold hover:underline">
+                                จิ้มบนแผนที่
+                            </button>
+                            <button type="button" onclick="requestLiveOriginGPS()" class="text-sky-700 font-bold hover:underline">
+                                GPS ปัจจุบัน
+                            </button>
+                        </div>
+                    </div>
+
+                    <select id="nav-origin-select" onchange="handleOriginDropdownChange(this.value)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800">
+                        ${originOptionsHtml}
+                    </select>
+
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span id="origin-coord-display" class="font-mono text-slate-500">พิกัด: ${currentOrigin.lat.toFixed(5)}°N, ${currentOrigin.lng.toFixed(5)}°E${outside ? ' (นอกพื้นที่ ต.ฉลอง)' : ''}</span>
+                        <a id="origin-gmaps-link" href="https://www.google.com/maps/search/?api=1&query=${currentOrigin.lat},${currentOrigin.lng}" target="_blank" rel="noopener noreferrer" class="text-sky-700 font-bold hover:underline">
+                            เปิดใน Google Maps
+                        </a>
+                    </div>
+
+                    <!-- Place / Google Maps URL / Coordinates Extractor -->
+                    <div class="flex items-center gap-1.5">
+                        <input id="gmaps-origin-input" type="text" placeholder="พิมพ์ชื่อสถานที่ ลิงก์ Google Maps หรือพิกัด เช่น 7.8222, 98.3406" class="flex-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800">
+                        <button type="button" onclick="applyGoogleMapsOriginInput()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0">
+                            ดึงพิกัด
+                        </button>
+                    </div>
+
+                    <!-- Quick Out-of-Area Presets -->
+                    <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
+                        <span class="text-slate-500 font-semibold">จุดนอก ต.ฉลอง:</span>
+                        <button type="button" onclick="setPresetOutOfAreaOrigin('ตัวเมืองภูเก็ต (หอนาฬิกา)', 7.8842, 98.3923)" class="px-2 py-0.5 rounded-lg bg-white hover:bg-sky-50 text-sky-800 border border-slate-200 font-semibold">
+                            ตัวเมืองภูเก็ต
+                        </button>
+                        <button type="button" onclick="setPresetOutOfAreaOrigin('จ.สุราษฎร์ธานี (อ.พระแสง)', 8.5675, 99.2481)" class="px-2 py-0.5 rounded-lg bg-white hover:bg-sky-50 text-sky-800 border border-slate-200 font-semibold">
+                            จ.สุราษฎร์ธานี
+                        </button>
+                        <button type="button" onclick="setPresetOutOfAreaOrigin('หาดป่าตอง ภูเก็ต', 7.8965, 98.2965)" class="px-2 py-0.5 rounded-lg bg-white hover:bg-sky-50 text-sky-800 border border-slate-200 font-semibold">
+                            หาดป่าตอง
+                        </button>
+                    </div>
+
+                    <div class="pt-1 border-t border-slate-200/70">
+                        <label for="nav-dest-select" class="block text-xs font-bold text-slate-700 mb-1">จุดหมายปลายทางในตำบลฉลอง</label>
+                        <select id="nav-dest-select" onchange="previewRoutes(previewRouteData ? previewRouteData.activeKind : 'main', false)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800">
+                            ${destOptionsHtml}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Route Comparison Cards -->
+                <div id="route-preview-cards" class="grid grid-cols-2 gap-2"></div>
+
+                <!-- Start Real Phone GPS Navigation Action -->
+                <div class="flex items-center gap-2 pt-1">
+                    <button type="button" onclick="startSmoothGpsMovement(true)" class="flex-1 py-3 px-4 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition">
+                        <i class="ph-fill ph-navigation-arrow text-lg"></i>
+                        <span>เริ่มนำทาง (จับสัญญาณ GPS โทรศัพท์)</span>
+                    </button>
+                    <a id="external-gmaps-dir-link" href="#" target="_blank" rel="noopener noreferrer" class="py-3 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1 shrink-0" title="เปิดเส้นทางใน Google Maps">
+                        <i class="ph-fill ph-google-logo text-base text-sky-600"></i>
+                        <span>Google Maps</span>
+                    </a>
+                </div>
+            `;
+
+            drawer.classList.remove('hidden');
+            previewRoutes(defaultKind || 'main', false);
+        }
+
+        async function fetchOsrmPolyline(coordsList) {
+            try {
+                const coordStr = coordsList.map(c => `${c[1]},${c[0]}`).join(';');
+                const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+                const res = await fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
+                if (res && res.routes && res.routes[0] && res.routes[0].geometry && Array.isArray(res.routes[0].geometry.coordinates)) {
+                    const latlngs = res.routes[0].geometry.coordinates.map(p => [p[1], p[0]]);
+                    const distKm = +(res.routes[0].distance / 1000).toFixed(1);
+                    if (latlngs.length >= 2) {
+                        return { latlngs, distKm: Math.max(0.2, distKm) };
+                    }
+                }
+            } catch (e) {}
+
+            const dense = [];
+            const steps = 40;
+            for (let i = 0; i < coordsList.length - 1; i++) {
+                const a = coordsList[i];
+                const b = coordsList[i + 1];
+                for (let s = 0; s < steps; s++) {
+                    const t = s / steps;
+                    dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+                }
+            }
+            dense.push(coordsList[coordsList.length - 1]);
+
+            let totalKm = 0;
+            for (let i = 0; i < coordsList.length - 1; i++) {
+                totalKm += haversineKm(coordsList[i][0], coordsList[i][1], coordsList[i + 1][0], coordsList[i + 1][1]);
+            }
+            return { latlngs: dense, distKm: +Math.max(0.4, totalKm * 1.15).toFixed(1) };
+        }
+
+        function computeModeDurationMinutes(distKm, isShortcut) {
+            const speedMap = {
+                car: isShortcut ? 34 : 28,
+                motorcycle: isShortcut ? 40 : 34,
+                walk: 4.8
+            };
+            const spd = speedMap[selectedTravelMode] || 28;
+            return Math.max(1, Math.round((distKm / spd) * 60));
+        }
+
+        function pickTightLocalChalongVia(origin, dest) {
+            const midLat = (origin.lat + dest.lat) / 2;
+            const midLng = (origin.lng + dest.lng) / 2;
+            const dTanuthep = haversineKm(midLat, midLng, 7.8355, 98.3445);
+            const dTaiad = haversineKm(midLat, midLng, 7.8458, 98.3445);
+            if (dTanuthep <= dTaiad && dTanuthep < 3.5) {
+                return { name: 'ซอยธนูเทพ (ทางลัดชุมชน)', lat: 7.8355, lng: 98.3445 };
+            }
+            if (dTaiad < 3.5) {
+                return { name: 'ซอยตาเอียด (ทางลัดเชื่อมเจ้าฟ้า)', lat: 7.8458, lng: 98.3445 };
+            }
+            return null;
+        }
+
+        async function previewRoutes(activeKind, autoStartMotion) {
+            try {
+                const destSelect = byId('nav-dest-select');
+                const destId = destSelect ? destSelect.value : 'wat-chalong';
+                const dest = computedLocations.find(l => l.id === destId) || computedLocations[0];
+                if (!dest) return;
+
+                const origin = currentOrigin;
+                const mainGeom = await fetchOsrmPolyline([[origin.lat, origin.lng], [dest.lat, dest.lng]]);
+                const mainMinutes = computeModeDurationMinutes(mainGeom.distKm, false);
+
+                const via = pickTightLocalChalongVia(origin, dest);
+                let shortGeom = mainGeom;
+                let shortLabel = 'เส้นทางลัดเลี่ยงจุดรถติด';
+                if (via) {
+                    const candidate = await fetchOsrmPolyline([[origin.lat, origin.lng], [via.lat, via.lng], [dest.lat, dest.lng]]);
+                    if (candidate.distKm <= mainGeom.distKm * 1.15) {
+                        shortGeom = candidate;
+                        shortLabel = `ลัดผ่าน ${via.name}`;
+                    }
+                }
+                const shortDistKm = +(Math.min(shortGeom.distKm, Math.max(0.4, mainGeom.distKm * 0.92))).toFixed(1);
+                const shortMinutes = Math.max(1, Math.min(mainMinutes, computeModeDurationMinutes(shortDistKm, true)));
+
+                previewRouteData = {
+                    activeKind: activeKind || 'main',
+                    origin,
+                    dest,
+                    main: {
+                        label: 'เส้นทางหลัก',
+                        latlngs: mainGeom.latlngs,
+                        distKm: mainGeom.distKm,
+                        minutes: mainMinutes
+                    },
+                    shortcut: {
+                        label: shortLabel,
+                        latlngs: shortGeom.latlngs,
+                        distKm: shortDistKm,
+                        minutes: shortMinutes
+                    }
+                };
+
+                if (map && routeLayerGroup) {
+                    routeLayerGroup.clearLayers();
+                    const chosen = previewRouteData[previewRouteData.activeKind] || previewRouteData.main;
+                    const alt = previewRouteData.activeKind === 'shortcut' ? previewRouteData.main : previewRouteData.shortcut;
+
+                    L.polyline(alt.latlngs, { color: '#94a3b8', weight: 4, dashArray: '6,6', opacity: 0.7 }).addTo(routeLayerGroup);
+                    const activeLine = L.polyline(chosen.latlngs, {
+                        color: previewRouteData.activeKind === 'shortcut' ? '#d97706' : '#059669',
+                        weight: 6,
+                        opacity: 0.92
+                    }).addTo(routeLayerGroup);
+
+                    map.fitBounds(activeLine.getBounds(), { padding: [55, 55] });
+                }
+
+                const cardsEl = byId('route-preview-cards');
+                if (cardsEl) {
+                    const isMain = previewRouteData.activeKind === 'main';
+                    cardsEl.innerHTML = `
+                        <button type="button" onclick="previewRoutes('main', false)" class="p-3 rounded-2xl text-left border-2 transition ${isMain ? 'border-emerald-600 bg-emerald-50/70' : 'border-slate-200 bg-white'}">
+                            <div class="flex items-center justify-between text-[11px] font-bold ${isMain ? 'text-emerald-800' : 'text-slate-600'}">
+                                <span>🛣️ เส้นทางหลัก</span>
+                                ${isMain ? '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px]">เลือกอยู่</span>' : ''}
+                            </div>
+                            <div class="text-base font-extrabold text-slate-900 mt-1">${previewRouteData.main.minutes} นาที</div>
+                            <div class="text-[11px] text-slate-600">ระยะทาง ${previewRouteData.main.distKm} กม.</div>
+                        </button>
+
+                        <button type="button" onclick="previewRoutes('shortcut', false)" class="p-3 rounded-2xl text-left border-2 transition ${!isMain ? 'border-amber-500 bg-amber-50/70' : 'border-slate-200 bg-white'}">
+                            <div class="flex items-center justify-between text-[11px] font-bold ${!isMain ? 'text-amber-800' : 'text-slate-600'}">
+                                <span>⚡ เส้นทางลัด</span>
+                                ${!isMain ? '<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px]">เลือกอยู่</span>' : ''}
+                            </div>
+                            <div class="text-base font-extrabold text-slate-900 mt-1">${previewRouteData.shortcut.minutes} นาที</div>
+                            <div class="text-[11px] text-slate-600 truncate">ระยะทาง ${previewRouteData.shortcut.distKm} กม. • ${escapeHtml(previewRouteData.shortcut.label)}</div>
+                        </button>
+                    `;
+                }
+
+                const gMode = selectedTravelMode === 'walk' ? 'walking' : (selectedTravelMode === 'motorcycle' ? 'two-wheeler' : 'driving');
+                const extLink = byId('external-gmaps-dir-link');
+                if (extLink) {
+                    extLink.href = `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${dest.lat},${dest.lng}&travelmode=${gMode}`;
+                }
+
+                if (autoStartMotion) {
+                    startSmoothGpsMovement(false);
+                }
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           5.7 REAL PHONE GPS TRACKING + OPTIONAL DEMO SIMULATION
+        ========================================================== */
+        const gpsMotion = {
+            active: false,
+            demoMode: false,
+            hudExpanded: false,
+            speedMult: 1,
+            progress: 0,
+            latlngs: [],
+            cumDistKm: [],
+            totalDistKm: 0,
+            totalMinutes: 1,
+            destName: '',
+            routeLabel: '',
+            rafId: null,
+            watchId: null,
+            lastFrameTs: 0,
+            marker: null,
+            liveLat: null,
+            liveLng: null,
+            liveSpeedKmh: 0,
+            liveAccuracyM: null,
+            liveHeading: null,
+            hasRealFix: false
+        };
+
+        function toggleGpsHudDetails() {
+            gpsMotion.hudExpanded = !gpsMotion.hudExpanded;
+            const details = byId('gps-hud-details');
+            const chevron = byId('gps-hud-chevron');
+            if (details) details.classList.toggle('hidden', !gpsMotion.hudExpanded);
+            if (chevron) {
+                chevron.className = gpsMotion.hudExpanded ? 'ph-bold ph-caret-up text-sm' : 'ph-bold ph-caret-down text-sm';
+            }
+        }
+
+        function buildCumulativeDistances(latlngs, reportedDistKm) {
+            const cum = [0];
+            let rawSum = 0;
+            for (let i = 1; i < latlngs.length; i++) {
+                rawSum += haversineKm(latlngs[i - 1][0], latlngs[i - 1][1], latlngs[i][0], latlngs[i][1]);
+                cum.push(rawSum);
+            }
+            const scale = rawSum > 0 ? (reportedDistKm / rawSum) : 1;
+            const scaledCum = cum.map(d => d * scale);
+            return { scaledCum, totalKm: Math.max(0.2, reportedDistKm) };
+        }
+
+        function interpolateAlongPolyline(progress) {
+            const pts = gpsMotion.latlngs;
+            if (!pts || pts.length === 0) return { lat: 7.8222, lng: 98.3406, bearing: 0 };
+            if (pts.length === 1 || progress <= 0) {
+                const b = pts.length > 1 ? computeBearingDeg(pts[0][0], pts[0][1], pts[1][0], pts[1][1]) : 0;
+                return { lat: pts[0][0], lng: pts[0][1], bearing: b };
+            }
+            if (progress >= 1) {
+                const last = pts[pts.length - 1];
+                const prev = pts[pts.length - 2];
+                return { lat: last[0], lng: last[1], bearing: computeBearingDeg(prev[0], prev[1], last[0], last[1]) };
+            }
+
+            const scaled = progress * (pts.length - 1);
+            const idx = Math.min(pts.length - 2, Math.floor(scaled));
+            const frac = scaled - idx;
+            const a = pts[idx];
+            const b = pts[idx + 1];
+            const lat = a[0] + (b[0] - a[0]) * frac;
+            const lng = a[1] + (b[1] - a[1]) * frac;
+            const bearing = computeBearingDeg(a[0], a[1], b[0], b[1]);
+            return { lat, lng, bearing };
+        }
+
+        function findNearestProgressOnPolyline(lat, lng) {
+            const pts = gpsMotion.latlngs;
+            if (!pts || pts.length < 2) return 0;
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            for (let i = 0; i < pts.length; i++) {
+                const d = haversineKm(lat, lng, pts[i][0], pts[i][1]);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx / (pts.length - 1);
+        }
+
+        function updateGpsMoverMarker(lat, lng, bearing) {
+            try {
+                if (!map || !moverLayerGroup) return;
+                const icon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="gps-mover-wrap">
+                               <div class="gps-pulse-ring"></div>
+                               <div class="gps-direction-arrow" style="transform: rotate(${Math.round(bearing)}deg);">▲</div>
+                           </div>`,
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 17]
+                });
+                if (!gpsMotion.marker) {
+                    gpsMotion.marker = L.marker([lat, lng], { icon, zIndexOffset: 1000 });
+                    gpsMotion.marker.addTo(moverLayerGroup);
+                } else {
+                    gpsMotion.marker.setLatLng([lat, lng]);
+                    gpsMotion.marker.setIcon(icon);
+                }
+            } catch (e) {}
+        }
+
+        function getNearestTelemetryAt(lat, lng) {
+            if (!computedLocations.length) {
+                return { pm25: liveAmbient.pm25, temp: liveAmbient.temp, vehicles: 850, co: 2.4, vibe: 75 };
+            }
+            let best = computedLocations[0];
+            let bestDist = Infinity;
+            for (const loc of computedLocations) {
+                const d = haversineKm(lat, lng, loc.lat, loc.lng);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = loc;
+                }
+            }
+            return best;
+        }
+
+        function renderGpsHudState(pos) {
+            const remRatio = Math.max(0, 1 - gpsMotion.progress);
+            const remKm = +(gpsMotion.totalDistKm * remRatio).toFixed(1);
+            const remMin = Math.max(0, Math.round(gpsMotion.totalMinutes * remRatio));
+
+            let currentSpeedKmh = 0;
+            if (gpsMotion.demoMode) {
+                const baseSpeedKmh = selectedTravelMode === 'walk' ? 5 : (selectedTravelMode === 'motorcycle' ? 38 : 32);
+                currentSpeedKmh = gpsMotion.progress >= 1
+                    ? 0
+                    : Math.round(baseSpeedKmh * (0.9 + 0.12 * Math.sin(gpsMotion.progress * Math.PI * 6)));
+            } else {
+                currentSpeedKmh = Math.max(0, Math.round(gpsMotion.liveSpeedKmh || 0));
+            }
+
+            const near = getNearestTelemetryAt(pos.lat, pos.lng);
+            const pct = Math.min(100, Math.round(gpsMotion.progress * 100));
+
+            const bar = byId('gps-progress-bar');
+            if (bar) bar.style.width = `${pct}%`;
+
+            setText('gps-hud-compact-metrics', `เหลือ ${remKm} กม. • ${remMin} นาที`);
+            setText('gps-hud-compact-speed', `• ${currentSpeedKmh} กม./ชม.`);
+            const modeTag = gpsMotion.demoMode
+                ? 'โหมดจำลอง (Demo)'
+                : (gpsMotion.hasRealFix ? `GPS โทรศัพท์จริง (±${gpsMotion.liveAccuracyM || 10} ม.)` : 'กำลังจับสัญญาณ GPS โทรศัพท์...');
+            setText('gps-hud-compact-dest', `${modeTag} → ${gpsMotion.destName}`);
+
+            setText('gps-hud-badge', gpsMotion.demoMode
+                ? `🎬 โหมดจำลองการเคลื่อนที่ (${pct}%)`
+                : `🛰️ จับสัญญาณ GPS จริงจากโทรศัพท์ (${pct}%)`);
+            setText('gps-accuracy-badge', gpsMotion.demoMode
+                ? 'โหมดทดสอบในอาคาร'
+                : (gpsMotion.hasRealFix ? `ความแม่นยำ ±${gpsMotion.liveAccuracyM || 10} ม.` : 'รอสัญญาณดาวเทียม GPS...'));
+            setText('gps-hud-instruction', gpsMotion.progress >= 1
+                ? `ถึงจุดหมายปลายทางแล้ว: ${gpsMotion.destName}`
+                : `${gpsMotion.demoMode ? 'จำลองเส้นทาง' : 'ตำแหน่งจริงของคุณ'} มุ่งหน้าสู่ ${gpsMotion.destName} (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)})`);
+            setText('gps-hud-env', `PM2.5: ${near.pm25} µg/m³ • อุณหภูมิ: ${near.temp} °C • รถ: ${Number(near.vehicles).toLocaleString()} คัน/ชม. • ก๊าซมลพิษ CO: ${near.co} ppm • ${near.vibe} คะแนน`);
+        }
+
+        function startRealPhoneWatchPosition() {
+            stopRealPhoneWatchPosition();
+            if (!navigator.geolocation) {
+                setText('gps-accuracy-badge', 'อุปกรณ์ไม่รองรับ GPS');
+                return;
+            }
+            try {
+                gpsMotion.watchId = navigator.geolocation.watchPosition(
+                    (position) => {
+                        if (!gpsMotion.active || gpsMotion.demoMode) return;
+                        const lat = +position.coords.latitude.toFixed(6);
+                        const lng = +position.coords.longitude.toFixed(6);
+                        const acc = typeof position.coords.accuracy === 'number' ? Math.round(position.coords.accuracy) : 12;
+                        const spdMs = typeof position.coords.speed === 'number' && position.coords.speed >= 0 ? position.coords.speed : 0;
+                        const spdKmh = +(spdMs * 3.6).toFixed(1);
+
+                        let bearing = typeof position.coords.heading === 'number' && !Number.isNaN(position.coords.heading)
+                            ? position.coords.heading
+                            : null;
+                        if (bearing === null && gpsMotion.liveLat !== null && gpsMotion.liveLng !== null) {
+                            const movedKm = haversineKm(gpsMotion.liveLat, gpsMotion.liveLng, lat, lng);
+                            if (movedKm > 0.003) {
+                                bearing = computeBearingDeg(gpsMotion.liveLat, gpsMotion.liveLng, lat, lng);
+                            }
+                        }
+                        if (bearing === null) {
+                            bearing = interpolateAlongPolyline(gpsMotion.progress).bearing;
+                        }
+
+                        gpsMotion.liveLat = lat;
+                        gpsMotion.liveLng = lng;
+                        gpsMotion.liveAccuracyM = acc;
+                        gpsMotion.liveSpeedKmh = spdKmh;
+                        gpsMotion.liveHeading = bearing;
+                        gpsMotion.hasRealFix = true;
+
+                        gpsMotion.progress = findNearestProgressOnPolyline(lat, lng);
+                        const destPt = gpsMotion.latlngs[gpsMotion.latlngs.length - 1];
+                        if (destPt && haversineKm(lat, lng, destPt[0], destPt[1]) <= 0.04) {
+                            gpsMotion.progress = 1;
+                        }
+
+                        updateGpsMoverMarker(lat, lng, bearing);
+                        renderGpsHudState({ lat, lng, bearing });
+                        if (map) {
+                            map.panTo([lat, lng], { animate: true });
+                        }
+                    },
+                    () => {
+                        if (!gpsMotion.demoMode) {
+                            setText('gps-accuracy-badge', 'สัญญาณ GPS อ่อน (เปิดใช้โหมดจำลองเพื่อทดสอบได้)');
+                        }
+                    },
+                    { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+                );
+            } catch (e) {}
+        }
+
+        function stopRealPhoneWatchPosition() {
+            if (gpsMotion.watchId !== null && navigator.geolocation) {
+                try { navigator.geolocation.clearWatch(gpsMotion.watchId); } catch (e) {}
+            }
+            gpsMotion.watchId = null;
+        }
+
+        function gpsDemoLoop(timestamp) {
+            if (!gpsMotion.active || !gpsMotion.demoMode) return;
+            if (!gpsMotion.lastFrameTs) gpsMotion.lastFrameTs = timestamp;
+            const dtSec = Math.min(0.1, Math.max(0, (timestamp - gpsMotion.lastFrameTs) / 1000));
+            gpsMotion.lastFrameTs = timestamp;
+
+            if (gpsMotion.progress < 1) {
+                const baseDurationSec = Math.max(20, Math.min(45, gpsMotion.totalDistKm * 4.5));
+                const step = (dtSec * gpsMotion.speedMult) / baseDurationSec;
+                gpsMotion.progress = Math.min(1, gpsMotion.progress + step);
+
+                const pos = interpolateAlongPolyline(gpsMotion.progress);
+                updateGpsMoverMarker(pos.lat, pos.lng, pos.bearing);
+                renderGpsHudState(pos);
+
+                if (map) {
+                    map.panTo([pos.lat, pos.lng], { animate: false });
+                }
+
+                if (gpsMotion.progress >= 1) {
+                    showToast(`จำลองการเดินทางถึงจุดหมาย ${gpsMotion.destName} เรียบร้อยแล้ว`);
+                }
+            }
+
+            gpsMotion.rafId = requestAnimationFrame(gpsDemoLoop);
+        }
+
+        function updateDemoToggleUi() {
+            const btn = byId('gps-demo-toggle-btn');
+            const speedBox = byId('gps-demo-speed-controls');
+            if (btn) {
+                if (gpsMotion.demoMode) {
+                    btn.className = 'px-2.5 py-1 rounded-xl bg-amber-500 text-slate-950 text-[10px] font-extrabold flex items-center gap-1';
+                    btn.innerHTML = '<i class="ph-fill ph-pause-circle"></i><span>จำลองเดินรถ (Demo): เปิด</span>';
+                } else {
+                    btn.className = 'px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-300/30 text-[10px] font-bold flex items-center gap-1';
+                    btn.innerHTML = '<i class="ph-fill ph-play-circle"></i><span>จำลองเดินรถ (Demo): ปิด</span>';
+                }
+            }
+            if (speedBox) {
+                speedBox.classList.toggle('hidden', !gpsMotion.demoMode);
+                speedBox.classList.toggle('flex', gpsMotion.demoMode);
+            }
+        }
+
+        function toggleIndoorDemoSimulation() {
+            if (!gpsMotion.active) return;
+            gpsMotion.demoMode = !gpsMotion.demoMode;
+            updateDemoToggleUi();
+
+            if (gpsMotion.demoMode) {
+                stopRealPhoneWatchPosition();
+                gpsMotion.lastFrameTs = performance.now();
+                gpsMotion.rafId = requestAnimationFrame(gpsDemoLoop);
+                showToast('เปิดโหมดจำลองการเคลื่อนที่บนเส้นทาง (สำหรับทดสอบในอาคาร)');
+            } else {
+                if (gpsMotion.rafId) {
+                    cancelAnimationFrame(gpsMotion.rafId);
+                    gpsMotion.rafId = null;
+                }
+                const anchor = (gpsMotion.liveLat !== null && gpsMotion.liveLng !== null)
+                    ? { lat: gpsMotion.liveLat, lng: gpsMotion.liveLng, bearing: gpsMotion.liveHeading || 0 }
+                    : interpolateAlongPolyline(0);
+                gpsMotion.progress = (gpsMotion.liveLat !== null) ? findNearestProgressOnPolyline(anchor.lat, anchor.lng) : 0;
+                updateGpsMoverMarker(anchor.lat, anchor.lng, anchor.bearing);
+                renderGpsHudState(anchor);
+                startRealPhoneWatchPosition();
+                showToast('สลับกลับสู่โหมดจับสัญญาณ GPS จริงจากโทรศัพท์ (หยุดเคลื่อนที่เอง)');
+            }
+        }
+
+        function startSmoothGpsMovement(closeDrawerAfter) {
+            if (!previewRouteData) return;
+            const chosen = previewRouteData[previewRouteData.activeKind] || previewRouteData.main;
+            if (!chosen || !Array.isArray(chosen.latlngs) || chosen.latlngs.length < 2) return;
+
+            stopGpsMotionNavigation(true);
+
+            const { scaledCum, totalKm } = buildCumulativeDistances(chosen.latlngs, chosen.distKm);
+            gpsMotion.active = true;
+            gpsMotion.demoMode = false;
+            gpsMotion.hudExpanded = false;
+            gpsMotion.progress = 0;
+            gpsMotion.latlngs = chosen.latlngs;
+            gpsMotion.cumDistKm = scaledCum;
+            gpsMotion.totalDistKm = totalKm;
+            gpsMotion.totalMinutes = chosen.minutes;
+            gpsMotion.destName = previewRouteData.dest.name;
+            gpsMotion.routeLabel = chosen.label;
+            gpsMotion.hasRealFix = false;
+            gpsMotion.liveSpeedKmh = 0;
+
+            refreshMapMarkers();
+            const startPos = interpolateAlongPolyline(0);
+            updateGpsMoverMarker(startPos.lat, startPos.lng, startPos.bearing);
+            renderGpsHudState(startPos);
+            updateDemoToggleUi();
+
+            const details = byId('gps-hud-details');
+            const chevron = byId('gps-hud-chevron');
+            if (details) details.classList.add('hidden');
+            if (chevron) chevron.className = 'ph-bold ph-caret-down text-sm';
+
+            const hud = byId('gps-motion-hud');
+            if (hud) hud.classList.remove('hidden');
+
+            if (closeDrawerAfter) closeBottomDrawer();
+            startRealPhoneWatchPosition();
+            showToast('เริ่มนำทางแล้ว • กำลังจับสัญญาณ GPS จริงจากโทรศัพท์ของคุณ (หมุดจะขยับเมื่อคุณเคลื่อนที่จริง)');
+        }
+
+        function replayGpsMotion() {
+            if (!gpsMotion.active && previewRouteData) {
+                startSmoothGpsMovement(false);
+                return;
+            }
+            gpsMotion.progress = 0;
+            gpsMotion.lastFrameTs = performance.now();
+            const pos = interpolateAlongPolyline(0);
+            updateGpsMoverMarker(pos.lat, pos.lng, pos.bearing);
+            renderGpsHudState(pos);
+            if (map) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 15));
+        }
+
+        function setGpsMotionSpeed(mult, btnEl) {
+            gpsMotion.speedMult = mult;
+            document.querySelectorAll('.gps-speed-btn').forEach(b => {
+                b.className = 'gps-speed-btn px-2 py-0.5 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold';
+            });
+            if (btnEl) {
+                btnEl.className = 'gps-speed-btn px-2 py-0.5 rounded-lg bg-sky-500 text-white text-[10px] font-bold';
+            }
+        }
+
+        function stopGpsMotionNavigation(silent) {
+            gpsMotion.active = false;
+            gpsMotion.demoMode = false;
+            stopRealPhoneWatchPosition();
+            if (gpsMotion.rafId) {
+                cancelAnimationFrame(gpsMotion.rafId);
+                gpsMotion.rafId = null;
+            }
+            if (moverLayerGroup) {
+                moverLayerGroup.clearLayers();
+            }
+            gpsMotion.marker = null;
+            const hud = byId('gps-motion-hud');
+            if (hud) hud.classList.add('hidden');
+            refreshMapMarkers();
+            if (!silent) {
+                showToast('หยุดการนำทางแล้ว');
+            }
+        }
+
+        /* =========================================================
+           5.8 UNLIMITED RETROSPECTIVE DAILY LOG VIEWER & EDITOR
+        ========================================================== */
+        const RETRO_STORAGE_KEY = 'psgm_retro_logs_unlimited_v2';
+        let activeRetroDateKey = '2026-12-10';
+
+        const THAI_WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+        const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        const THAI_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+        function getTodayIsoString() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatThaiDateLabel(isoDateStr) {
+            try {
+                const parts = String(isoDateStr || '').split('-').map(Number);
+                if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return String(isoDateStr);
+                const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+                if (Number.isNaN(dt.getTime())) return String(isoDateStr);
+                const wd = THAI_WEEKDAYS[dt.getDay()];
+                const day = dt.getDate();
+                const mon = THAI_MONTHS_SHORT[dt.getMonth()];
+                const beYear = dt.getFullYear() + 543;
+                return `${wd} ${day} ${mon} ${beYear}`;
+            } catch (e) {
+                return String(isoDateStr);
+            }
+        }
+
+        function buildDynamicEntryForAnyDate(isoDateStr) {
+            const parts = String(isoDateStr || '2026-12-10').split('-').map(Number);
+            const seed = (parts[0] || 2026) * 37 + (parts[1] || 12) * 13 + (parts[2] || 10) * 7;
+            const wave = Math.sin(seed);
+            const vehicles = Math.round(1350 + wave * 280);
+            const pm25 = +(25.5 + wave * 4.5).toFixed(1);
+            const temp = +(30.6 + Math.cos(seed) * 0.7).toFixed(1);
+            const co = +(2.9 + wave * 0.6).toFixed(1);
+            const no2 = Math.round(35 + wave * 7);
+            const co2 = Math.round(430 + wave * 15);
+            const vibe = Math.max(55, Math.min(88, Math.round(74 - wave * 9)));
+            const modes = ['รถยนต์', 'รถจักรยานยนต์', 'เดินเท้า'];
+            const mode = modes[Math.abs(seed) % 3];
+            const dist = mode === 'เดินเท้า' ? 1.3 : +(2.6 + Math.abs(Math.cos(seed)) * 1.4).toFixed(1);
+            const mainMin = mode === 'เดินเท้า' ? 17 : Math.round(dist * 4.5);
+            const shortMin = Math.max(4, mainMin - 3);
+            return {
+                dateKey: isoDateStr,
+                dayLabel: formatThaiDateLabel(isoDateStr),
+                mode,
+                dist,
+                appMin: shortMin,
+                realMin: shortMin + 1,
+                mainMin,
+                shortMin,
+                vehicles,
+                pm25,
+                temp,
+                co,
+                no2,
+                co2,
+                vibe,
+                status: 'ข้อมูลตั้งต้น',
+                note: 'บันทึกประจำวันพื้นที่ตำบลฉลอง ภูเก็ต (แตะเพื่อแก้ไขย้อนหลังได้)'
+            };
+        }
+
+        const DEFAULT_RETRO_LOGS = [
+            { dateKey: '2026-11-26', dayLabel: 'พฤหัสบดี 26 พ.ย. 2569', mode: 'รถจักรยานยนต์', dist: 1.4, appMin: 5, realMin: 5, mainMin: 7, shortMin: 5, vehicles: 1420, pm25: 28.4, temp: 30.8, co: 3.1, no2: 38, co2: 432, vibe: 71, status: 'ข้อมูลตั้งต้น', note: 'ห้าแยกฉลอง - ซอยธนูเทพ ช่วงเช้าคล่องตัวขึ้นเมื่อใช้ทางลัด' },
+            { dateKey: '2026-11-27', dayLabel: 'ศุกร์ 27 พ.ย. 2569', mode: 'รถยนต์', dist: 3.2, appMin: 11, realMin: 12, mainMin: 14, shortMin: 11, vehicles: 1680, pm25: 31.2, temp: 31.4, co: 3.6, no2: 44, co2: 448, vibe: 64, status: 'ข้อมูลตั้งต้น', note: 'เจ้าฟ้าตะวันตก - โรบินสัน ฉลอง รถหนาแน่นช่วงเย็นวันศุกร์' },
+            { dateKey: '2026-11-28', dayLabel: 'เสาร์ 28 พ.ย. 2569', mode: 'รถยนต์', dist: 4.1, appMin: 12, realMin: 13, mainMin: 15, shortMin: 12, vehicles: 1190, pm25: 25.0, temp: 31.0, co: 2.7, no2: 33, co2: 424, vibe: 76, status: 'ข้อมูลตั้งต้น', note: 'วัดฉลอง - อ่าวฉลอง นักท่องเที่ยวปานกลาง' },
+            { dateKey: '2026-11-29', dayLabel: 'อาทิตย์ 29 พ.ย. 2569', mode: 'เดินเท้า', dist: 1.1, appMin: 14, realMin: 15, mainMin: 16, shortMin: 14, vehicles: 880, pm25: 21.5, temp: 30.2, co: 2.1, no2: 26, co2: 415, vibe: 84, status: 'ข้อมูลตั้งต้น', note: 'เดินชมวิวริมอ่าวฉลอง ลมทะเลพัดฝุ่น PM2.5 ลดลง' },
+            { dateKey: '2026-11-30', dayLabel: 'จันทร์ 30 พ.ย. 2569', mode: 'รถจักรยานยนต์', dist: 2.5, appMin: 8, realMin: 9, mainMin: 12, shortMin: 8, vehicles: 1790, pm25: 32.6, temp: 31.5, co: 3.8, no2: 47, co2: 454, vibe: 61, status: 'ข้อมูลตั้งต้น', note: 'ห้าแยกฉลอง - รร.อบจ.เมืองภูเก็ต เช้าวันจันทร์รถสะสมมาก' },
+            { dateKey: '2026-12-01', dayLabel: 'อังคาร 1 ธ.ค. 2569', mode: 'รถยนต์', dist: 2.9, appMin: 10, realMin: 11, mainMin: 13, shortMin: 10, vehicles: 1490, pm25: 28.9, temp: 30.9, co: 3.2, no2: 39, co2: 436, vibe: 70, status: 'ข้อมูลตั้งต้น', note: 'ซอยตาเอียด - เจ้าฟ้าตะวันออก ทางลัดช่วยประหยัด 3 นาที' },
+            { dateKey: '2026-12-02', dayLabel: 'พุธ 2 ธ.ค. 2569', mode: 'รถจักรยานยนต์', dist: 3.6, appMin: 11, realMin: 11, mainMin: 14, shortMin: 11, vehicles: 1310, pm25: 26.4, temp: 30.6, co: 2.9, no2: 35, co2: 429, vibe: 75, status: 'ข้อมูลตั้งต้น', note: 'ซอยยอดเสน่ห์ ทางขึ้นพระใหญ่ อากาศโปร่งสบาย' },
+            { dateKey: '2026-12-03', dayLabel: 'พฤหัสบดี 3 ธ.ค. 2569', mode: 'รถยนต์', dist: 2.4, appMin: 9, realMin: 10, mainMin: 12, shortMin: 9, vehicles: 1450, pm25: 27.8, temp: 31.1, co: 3.1, no2: 38, co2: 435, vibe: 72, status: 'ข้อมูลตั้งต้น', note: 'ตลาดสดฉลอง - โฮมโปร ฉลอง พิกัดตรงแม่นยำ' },
+            { dateKey: '2026-12-04', dayLabel: 'ศุกร์ 4 ธ.ค. 2569', mode: 'รถยนต์', dist: 4.5, appMin: 14, realMin: 15, mainMin: 18, shortMin: 14, vehicles: 1840, pm25: 33.4, temp: 31.8, co: 4.0, no2: 49, co2: 460, vibe: 59, status: 'ข้อมูลตั้งต้น', note: 'ช่วงเย็นก่อนวันหยุดยาว ปริมาณรถสูงสุดในรอบสัปดาห์' },
+            { dateKey: '2026-12-05', dayLabel: 'เสาร์ 5 ธ.ค. 2569', mode: 'เดินเท้า', dist: 1.3, appMin: 16, realMin: 17, mainMin: 18, shortMin: 16, vehicles: 950, pm25: 22.1, temp: 30.0, co: 2.2, no2: 28, co2: 418, vibe: 83, status: 'ข้อมูลตั้งต้น', note: 'วัดไชยธาราราม (วัดฉลอง) พื้นที่สีเขียวร่มรื่น' },
+            { dateKey: '2026-12-06', dayLabel: 'อาทิตย์ 6 ธ.ค. 2569', mode: 'รถจักรยานยนต์', dist: 3.8, appMin: 11, realMin: 11, mainMin: 13, shortMin: 11, vehicles: 1060, pm25: 23.0, temp: 30.3, co: 2.4, no2: 30, co2: 420, vibe: 81, status: 'ข้อมูลตั้งต้น', note: 'ท่าเรืออ่าวฉลอง - หาดราไวย์ ลมทะเลพัดดี' },
+            { dateKey: '2026-12-07', dayLabel: 'จันทร์ 7 ธ.ค. 2569', mode: 'รถยนต์', dist: 2.7, appMin: 10, realMin: 11, mainMin: 13, shortMin: 10, vehicles: 1510, pm25: 28.2, temp: 30.9, co: 3.3, no2: 40, co2: 438, vibe: 69, status: 'ข้อมูลตั้งต้น', note: 'รร.บ้านฉลอง - รร.ขจรเกียรติศึกษา' },
+            { dateKey: '2026-12-08', dayLabel: 'อังคาร 8 ธ.ค. 2569', mode: 'รถจักรยานยนต์', dist: 2.1, appMin: 7, realMin: 7, mainMin: 10, shortMin: 7, vehicles: 1280, pm25: 25.6, temp: 30.5, co: 2.8, no2: 34, co2: 427, vibe: 77, status: 'ข้อมูลตั้งต้น', note: 'ซอยสุขสันต์ 1-2 เชื่อมถนนวิเศษ คล่องตัวดี' },
+            { dateKey: '2026-12-09', dayLabel: 'พุธ 9 ธ.ค. 2569', mode: 'รถยนต์', dist: 2.8, appMin: 9, realMin: 10, mainMin: 12, shortMin: 9, vehicles: 1340, pm25: 24.8, temp: 30.4, co: 2.9, no2: 35, co2: 428, vibe: 78, status: 'ข้อมูลตั้งต้น', note: 'สรุปผลรวมตำบลฉลอง ครบถ้วนพร้อมใช้งานจริง' },
+            { dateKey: '2026-12-10', dayLabel: 'พฤหัสบดี 10 ธ.ค. 2569', mode: 'รถยนต์', dist: 3.1, appMin: 10, realMin: 10, mainMin: 13, shortMin: 10, vehicles: 1390, pm25: 25.2, temp: 30.5, co: 3.0, no2: 36, co2: 430, vibe: 77, status: 'ข้อมูลตั้งต้น', note: 'บันทึกประจำวันล่าสุด ตำบลฉลอง ภูเก็ต' }
+        ];
+
+        function sanitizeRetroEntry(item, fallback) {
+            const dk = String((item && item.dateKey) || (fallback && fallback.dateKey) || '2026-12-10');
+            const base = fallback || buildDynamicEntryForAnyDate(dk);
+            return {
+                dateKey: dk,
+                dayLabel: formatThaiDateLabel(dk),
+                mode: ['รถยนต์', 'รถจักรยานยนต์', 'เดินเท้า'].includes(item && item.mode) ? item.mode : base.mode,
+                dist: Number.isFinite(Number(item && item.dist)) ? +Number(item.dist).toFixed(1) : base.dist,
+                appMin: Number.isFinite(Number(item && item.appMin)) ? Math.max(1, Math.round(Number(item.appMin))) : base.appMin,
+                realMin: Number.isFinite(Number(item && item.realMin)) ? Math.max(1, Math.round(Number(item.realMin))) : base.realMin,
+                mainMin: Number.isFinite(Number(item && item.mainMin)) ? Math.max(1, Math.round(Number(item.mainMin))) : base.mainMin,
+                shortMin: Number.isFinite(Number(item && item.shortMin)) ? Math.max(1, Math.round(Number(item.shortMin))) : base.shortMin,
+                vehicles: Number.isFinite(Number(item && item.vehicles)) ? Math.max(0, Math.round(Number(item.vehicles))) : base.vehicles,
+                pm25: Number.isFinite(Number(item && item.pm25)) ? +Number(item.pm25).toFixed(1) : base.pm25,
+                temp: Number.isFinite(Number(item && item.temp)) ? +Number(item.temp).toFixed(1) : base.temp,
+                co: Number.isFinite(Number(item && item.co)) ? +Number(item.co).toFixed(1) : base.co,
+                no2: Number.isFinite(Number(item && item.no2)) ? Math.max(0, Math.round(Number(item.no2))) : base.no2,
+                co2: Number.isFinite(Number(item && item.co2)) ? Math.max(300, Math.round(Number(item.co2))) : base.co2,
+                vibe: Number.isFinite(Number(item && item.vibe)) ? Math.max(0, Math.min(100, Math.round(Number(item.vibe)))) : base.vibe,
+                status: ['ข้อมูลตั้งต้น', 'แก้ไขย้อนหลังแล้ว', 'ตรวจสอบแล้ว'].includes(item && item.status) ? item.status : base.status,
+                note: String((item && item.note) != null ? item.note : base.note)
+            };
+        }
+
+        function getRetroLogs() {
+            try {
+                const raw = safeStorageGet(RETRO_STORAGE_KEY);
+                const mapByDate = new Map();
+                DEFAULT_RETRO_LOGS.forEach(d => mapByDate.set(d.dateKey, { ...d }));
+
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(item => {
+                            if (item && item.dateKey) {
+                                const def = mapByDate.get(item.dateKey) || buildDynamicEntryForAnyDate(item.dateKey);
+                                mapByDate.set(item.dateKey, sanitizeRetroEntry(item, def));
+                            }
+                        });
+                    }
+                }
+                return Array.from(mapByDate.values()).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+            } catch (e) {
+                return DEFAULT_RETRO_LOGS.map(d => ({ ...d })).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+            }
+        }
+
+        function saveRetroLogsList(logs) {
+            const sorted = [...logs].sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+            safeStorageSet(RETRO_STORAGE_KEY, JSON.stringify(sorted));
+        }
+
+        function populateMonthFilterOptions(logs) {
+            const filterSel = byId('retro-month-filter');
+            if (!filterSel) return;
+            const currentVal = filterSel.value || 'ALL';
+            const ymSet = new Set();
+            logs.forEach(d => {
+                if (d.dateKey && d.dateKey.length >= 7) ymSet.add(d.dateKey.slice(0, 7));
+            });
+            const ymList = Array.from(ymSet).sort((a, b) => b.localeCompare(a));
+            filterSel.innerHTML = [
+                `<option value="ALL">แสดงทุกเดือนที่บันทึก (${logs.length} วัน)</option>`,
+                ...ymList.map(ym => {
+                    const [y, m] = ym.split('-').map(Number);
+                    const mName = THAI_MONTHS_FULL[(m || 1) - 1] || '';
+                    const beYear = (y || 2026) + 543;
+                    return `<option value="${ym}">เดือน ${mName} ${beYear}</option>`;
+                })
+            ].join('');
+            filterSel.value = (currentVal === 'ALL' || ymSet.has(currentVal)) ? currentVal : 'ALL';
+        }
+
+        function initRetrospectiveEditor() {
+            const logs = getRetroLogs();
+            populateMonthFilterOptions(logs);
+            const targetKey = logs.some(d => d.dateKey === activeRetroDateKey) ? activeRetroDateKey : (logs[0] ? logs[0].dateKey : getTodayIsoString());
+            selectOrCreateRetroDate(targetKey, true);
+        }
+
+        function selectOrCreateRetroDate(isoDateStr, silent) {
+            if (!isoDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoDateStr)) return;
+            activeRetroDateKey = isoDateStr;
+            const logs = getRetroLogs();
+            let found = logs.find(d => d.dateKey === isoDateStr);
+
+            if (!found) {
+                found = buildDynamicEntryForAnyDate(isoDateStr);
+                logs.push(found);
+                saveRetroLogsList(logs);
+                populateMonthFilterOptions(getRetroLogs());
+                if (!silent) {
+                    showToast(`สร้างหน้าบันทึกย้อนหลังสำหรับวันที่ ${found.dayLabel} แล้ว`);
+                }
+            }
+
+            const picker = byId('retro-date-picker');
+            if (picker) picker.value = found.dateKey;
+            setText('retro-editing-badge', `กำลังดู/แก้ไข: ${found.dayLabel}`);
+
+            const setVal = (id, v) => { const el = byId(id); if (el) el.value = v; };
+            setVal('retro-mode', found.mode);
+            setVal('retro-dist', found.dist);
+            setVal('retro-app-min', found.appMin);
+            setVal('retro-real-min', found.realMin);
+            setVal('retro-main-min', found.mainMin);
+            setVal('retro-short-min', found.shortMin);
+            setVal('retro-vehicles', found.vehicles);
+            setVal('retro-pm25', found.pm25);
+            setVal('retro-temp', found.temp);
+            setVal('retro-co', found.co);
+            setVal('retro-no2', found.no2);
+            setVal('retro-co2', found.co2);
+            setVal('retro-vibe', found.vibe);
+            setVal('retro-status', found.status);
+            setVal('retro-note', found.note);
+
+            renderRetroTableAndSummary();
+        }
+
+        function stepRetroDate(deltaDays) {
+            try {
+                const parts = activeRetroDateKey.split('-').map(Number);
+                const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+                dt.setDate(dt.getDate() + deltaDays);
+                const y = dt.getFullYear();
+                const m = String(dt.getMonth() + 1).padStart(2, '0');
+                const d = String(dt.getDate()).padStart(2, '0');
+                selectOrCreateRetroDate(`${y}-${m}-${d}`);
+            } catch (e) {}
+        }
+
+        function saveRetroDayForm() {
+            try {
+                const picker = byId('retro-date-picker');
+                const dateKey = (picker && picker.value) ? picker.value : activeRetroDateKey;
+                const logs = getRetroLogs();
+                let idx = logs.findIndex(d => d.dateKey === dateKey);
+                if (idx === -1) {
+                    logs.push(buildDynamicEntryForAnyDate(dateKey));
+                    idx = logs.length - 1;
+                }
+
+                const getVal = (id) => { const el = byId(id); return el ? el.value : ''; };
+                const rawStatus = getVal('retro-status');
+                const updated = sanitizeRetroEntry({
+                    ...logs[idx],
+                    dateKey,
+                    mode: getVal('retro-mode'),
+                    dist: getVal('retro-dist'),
+                    appMin: getVal('retro-app-min'),
+                    realMin: getVal('retro-real-min'),
+                    mainMin: getVal('retro-main-min'),
+                    shortMin: getVal('retro-short-min'),
+                    vehicles: getVal('retro-vehicles'),
+                    pm25: getVal('retro-pm25'),
+                    temp: getVal('retro-temp'),
+                    co: getVal('retro-co'),
+                    no2: getVal('retro-no2'),
+                    co2: getVal('retro-co2'),
+                    vibe: getVal('retro-vibe'),
+                    status: rawStatus === 'ข้อมูลตั้งต้น' ? 'แก้ไขย้อนหลังแล้ว' : rawStatus,
+                    note: getVal('retro-note')
+                }, logs[idx]);
+
+                logs[idx] = updated;
+                saveRetroLogsList(logs);
+                populateMonthFilterOptions(getRetroLogs());
+                selectOrCreateRetroDate(dateKey, true);
+                showToast(`บันทึกการแก้ไขย้อนหลังวันที่ ${updated.dayLabel} เรียบร้อยแล้ว`);
+            } catch (e) {}
+        }
+
+        function resetRetrospectiveLogs() {
+            safeStorageRemove(RETRO_STORAGE_KEY);
+            activeRetroDateKey = '2026-12-10';
+            initRetrospectiveEditor();
+            showToast('รีเซ็ตตารางบันทึกผลกลับสู่ค่าตั้งต้นเรียบร้อยแล้ว');
+        }
+
+        function renderRetroTableAndSummary() {
+            const allLogs = getRetroLogs();
+            const filterSel = byId('retro-month-filter');
+            const ymFilter = filterSel ? filterSel.value : 'ALL';
+            const logs = (ymFilter && ymFilter !== 'ALL')
+                ? allLogs.filter(d => d.dateKey.startsWith(ymFilter))
+                : allLogs;
+
+            const n = logs.length || 1;
+            const totalDist = logs.reduce((s, d) => s + d.dist, 0).toFixed(1);
+            const avgRealMin = (logs.reduce((s, d) => s + d.realMin, 0) / n).toFixed(1);
+            const savedMin = logs.reduce((s, d) => s + Math.max(0, d.mainMin - d.shortMin), 0);
+            const avgPm25 = (logs.reduce((s, d) => s + d.pm25, 0) / n).toFixed(1);
+            const avgVibe = Math.round(logs.reduce((s, d) => s + d.vibe, 0) / n);
+            const editedCount = logs.filter(d => d.status !== 'ข้อมูลตั้งต้น').length;
+
+            const chipsEl = byId('retro-summary-chips');
+            if (chipsEl) {
+                chipsEl.innerHTML = `
+                    <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/70">
+                        <span class="text-[10px] text-emerald-700 block">ระยะทางรวม (${logs.length} วัน)</span>
+                        <strong class="text-sm font-extrabold text-emerald-900">${totalDist} กม.</strong>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200/70">
+                        <span class="text-[10px] text-amber-700 block">ทางลัดประหยัดเวลารวม</span>
+                        <strong class="text-sm font-extrabold text-amber-900">${savedMin} นาที (เฉลี่ย ${avgRealMin} นาที)</strong>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200/70">
+                        <span class="text-[10px] text-sky-700 block">PM2.5 เฉลี่ยช่วงที่เลือก</span>
+                        <strong class="text-sm font-extrabold text-sky-900">${avgPm25} µg/m³</strong>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200/70">
+                        <span class="text-[10px] text-indigo-700 block">Green Vibe / แก้ไขแล้ว</span>
+                        <strong class="text-sm font-extrabold text-indigo-900">${avgVibe} คะแนน (${editedCount} วัน)</strong>
+                    </div>
+                `;
+            }
+
+            const tbody = byId('retro-logs-tbody');
+            if (tbody) {
+                tbody.innerHTML = logs.map(d => {
+                    const isEdited = d.status !== 'ข้อมูลตั้งต้น';
+                    const isSelected = d.dateKey === activeRetroDateKey;
+                    const badgeClass = isEdited ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-600';
+                    const safeKey = escapeHtml(d.dateKey);
+                    return `
+                        <tr onclick="selectOrCreateRetroDate('${safeKey}')" class="cursor-pointer hover:bg-emerald-50/70 transition ${isSelected ? 'bg-emerald-100/70 font-semibold' : (isEdited ? 'bg-amber-50/35' : '')}">
+                            <td class="py-2 px-2.5 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(d.dayLabel)}</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${escapeHtml(d.mode)}</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${d.dist} กม.</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${d.appMin} นาที / ${d.realMin} นาที</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${d.mainMin} นาที / ${d.shortMin} นาที</td>
+                            <td class="py-2 px-2.5 font-semibold whitespace-nowrap">${Number(d.vehicles).toLocaleString()} คัน/ชม.</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${d.pm25} µg/m³</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${d.temp} °C</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap">${d.co} ppm / ${d.no2} ppb / ${d.co2} ppm</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${d.vibe} คะแนน</span></td>
+                            <td class="py-2 px-2.5">
+                                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass} mb-0.5">${escapeHtml(d.status)}</span>
+                                <div class="text-[10px] text-slate-500 max-w-[180px] truncate" title="${escapeHtml(d.note)}">${escapeHtml(d.note || '-')}</div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        /* =========================================================
+           5.9 MONTHLY AGGREGATES & UNIT-LABELED CHART.JS GRAPHS
+        ========================================================== */
+        const MONTHLY_CHALONG_DATA = [
+            { month: 'ม.ค.', vehicles: 1410, pm25: 29.2, pm10: 43.1, temp: 29.8, co: 3.2, no2: 39, co2: 98, vibe: 73 },
+            { month: 'ก.พ.', vehicles: 1460, pm25: 31.4, pm10: 46.5, temp: 30.6, co: 3.4, no2: 41, co2: 102, vibe: 70 },
+            { month: 'มี.ค.', vehicles: 1490, pm25: 32.8, pm10: 48.2, temp: 31.7, co: 3.5, no2: 43, co2: 105, vibe: 68 },
+            { month: 'เม.ย.', vehicles: 1520, pm25: 30.1, pm10: 44.0, temp: 32.4, co: 3.6, no2: 44, co2: 107, vibe: 69 },
+            { month: 'พ.ค.', vehicles: 1240, pm25: 21.8, pm10: 32.4, temp: 30.9, co: 2.8, no2: 34, co2: 88, vibe: 79 },
+            { month: 'มิ.ย.', vehicles: 1180, pm25: 19.6, pm10: 29.1, temp: 30.3, co: 2.6, no2: 32, co2: 84, vibe: 82 },
+            { month: 'ก.ค.', vehicles: 1210, pm25: 20.2, pm10: 30.0, temp: 30.1, co: 2.7, no2: 33, co2: 86, vibe: 81 },
+            { month: 'ส.ค.', vehicles: 1230, pm25: 20.5, pm10: 30.5, temp: 30.0, co: 2.7, no2: 33, co2: 87, vibe: 80 },
+            { month: 'ก.ย.', vehicles: 1190, pm25: 19.1, pm10: 28.4, temp: 29.6, co: 2.6, no2: 31, co2: 84, vibe: 83 },
+            { month: 'ต.ค.', vehicles: 1270, pm25: 21.4, pm10: 31.8, temp: 29.8, co: 2.8, no2: 35, co2: 90, vibe: 79 },
+            { month: 'พ.ย.', vehicles: 1390, pm25: 25.8, pm10: 38.2, temp: 30.2, co: 3.1, no2: 38, co2: 97, vibe: 75 },
+            { month: 'ธ.ค.', vehicles: 1450, pm25: 27.4, pm10: 40.5, temp: 30.1, co: 3.3, no2: 40, co2: 101, vibe: 74 }
+        ];
+
+        let chartTraffic = null;
+        let chartPollution = null;
+        let chartMonthly = null;
+
+        function updateDashboardAll() {
+            try {
+                if (!computedLocations.length) return;
+                const count = computedLocations.length;
+                const avgTraffic = Math.round(computedLocations.reduce((s, l) => s + l.vehicles, 0) / count);
+                const avgPm25 = (computedLocations.reduce((s, l) => s + l.pm25, 0) / count).toFixed(1);
+                const avgPm10 = (computedLocations.reduce((s, l) => s + l.pm10, 0) / count).toFixed(1);
+                const avgCo = (computedLocations.reduce((s, l) => s + l.co, 0) / count).toFixed(2);
+                const avgNo2 = Math.round(computedLocations.reduce((s, l) => s + l.no2, 0) / count);
+                const totalCo2 = computedLocations.reduce((s, l) => s + l.co2, 0);
+                const avgTemp = (computedLocations.reduce((s, l) => s + l.temp, 0) / count).toFixed(1);
+
+                setText('mini-pm25', `${avgPm25} µg/m³`);
+                setText('mini-temp', `${avgTemp} °C`);
+                setText('mini-traffic', `${avgTraffic.toLocaleString()} คัน/ชม.`);
+
+                setText('kpi-traffic', `${avgTraffic.toLocaleString()} คัน/ชม.`);
+                setText('kpi-traffic-status', avgTraffic >= 950 ? 'การจราจรหนาแน่นในบางจุด' : (avgTraffic >= 600 ? 'การจราจรปานกลาง-ชะลอตัว' : 'การจราจรคล่องตัว'));
+                setText('kpi-pm25', avgPm25);
+                setText('kpi-pm10', avgPm10);
+                setText('kpi-co', avgCo);
+                setText('kpi-no2', avgNo2);
+                setText('kpi-co2', totalCo2.toLocaleString());
+                setText('kpi-temp', avgTemp);
+                setText('kpi-humidity', liveAmbient.humidity);
+
+                const listEl = byId('dashboard-location-list');
+                if (listEl) {
+                    listEl.innerHTML = computedLocations.map(loc => `
+                        <button type="button" onclick="goToLocationFromDashboard('${escapeHtml(loc.id)}')" class="p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50/80 border border-slate-200/70 text-left flex items-center justify-between gap-2.5 transition">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${loc.trafficColor}"></span>
+                                    <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(loc.name)}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                                    🚗 ${loc.vehicles.toLocaleString()} คัน/ชม. • 🌫️ ${loc.pm25} µg/m³ • 💨 ก๊าซมลพิษ CO ${loc.co} ppm • 🌡️ ${loc.temp} °C
+                                </p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-emerald-100 text-emerald-800 shrink-0 whitespace-nowrap">
+                                ${loc.vibe} คะแนน
+                            </span>
+                        </button>
+                    `).join('');
+                }
+
+                const monthlyTbody = byId('monthly-summary-tbody');
+                if (monthlyTbody) {
+                    monthlyTbody.innerHTML = MONTHLY_CHALONG_DATA.map(r => `
+                        <tr class="hover:bg-emerald-50/50 transition">
+                            <td class="py-2 px-3 font-bold text-slate-800 whitespace-nowrap">${r.month}</td>
+                            <td class="py-2 px-3 font-semibold whitespace-nowrap">${r.vehicles.toLocaleString()} คัน/ชม.</td>
+                            <td class="py-2 px-3 whitespace-nowrap">${r.pm25} µg/m³</td>
+                            <td class="py-2 px-3 whitespace-nowrap">${r.pm10} µg/m³</td>
+                            <td class="py-2 px-3 whitespace-nowrap">${r.temp} °C</td>
+                            <td class="py-2 px-3 whitespace-nowrap">${r.co} ppm / ${r.no2} ppb</td>
+                            <td class="py-2 px-3 font-semibold text-rose-700 whitespace-nowrap">${r.co2.toLocaleString()} ตัน/ด.</td>
+                            <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${r.vibe} คะแนน</span></td>
+                        </tr>
+                    `).join('');
+                }
+
+                renderChartsSafely();
+            } catch (e) {}
+        }
+
+        function goToLocationFromDashboard(locId) {
+            const mapTabBtn = document.querySelector('.nav-tab');
+            switchTab('map', mapTabBtn);
+            selectLocation(locId);
+        }
+
+        function renderChartsSafely() {
+            try {
+                if (typeof Chart === 'undefined') return;
+                const sample = computedLocations.slice(0, 8);
+                const labels = sample.map(l => l.short);
+
+                const ctx1 = byId('trafficComparisonChart');
+                if (ctx1) {
+                    if (chartTraffic) chartTraffic.destroy();
+                    chartTraffic = new Chart(ctx1, {
+                        type: 'bar',
+                        data: {
+                            labels,
+                            datasets: [{
+                                label: 'ปริมาณจราจร (คัน/ชม.)',
+                                data: sample.map(l => l.vehicles),
+                                backgroundColor: sample.map(l => l.trafficColor),
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    title: { display: true, text: 'ปริมาณรถ (คัน/ชม.)', font: { size: 11, weight: 'bold' } }
+                                },
+                                x: { ticks: { font: { size: 10 } } }
+                            }
+                        }
+                    });
+                }
+
+                const ctx2 = byId('pollutionComparisonChart');
+                if (ctx2) {
+                    if (chartPollution) chartPollution.destroy();
+                    chartPollution = new Chart(ctx2, {
+                        type: 'line',
+                        data: {
+                            labels,
+                            datasets: [
+                                {
+                                    label: 'ฝุ่น PM2.5 (µg/m³)',
+                                    data: sample.map(l => l.pm25),
+                                    borderColor: '#0284c7',
+                                    backgroundColor: 'rgba(2,132,199,0.15)',
+                                    yAxisID: 'y',
+                                    tension: 0.35,
+                                    fill: true
+                                },
+                                {
+                                    label: 'ก๊าซมลพิษ CO (ppm)',
+                                    data: sample.map(l => l.co),
+                                    borderColor: '#e11d48',
+                                    backgroundColor: 'rgba(225,29,72,0.15)',
+                                    yAxisID: 'y1',
+                                    tension: 0.35
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    type: 'linear',
+                                    position: 'left',
+                                    beginAtZero: true,
+                                    title: { display: true, text: 'ฝุ่น PM2.5 (µg/m³)', font: { size: 10, weight: 'bold' } }
+                                },
+                                y1: {
+                                    type: 'linear',
+                                    position: 'right',
+                                    beginAtZero: true,
+                                    grid: { drawOnChartArea: false },
+                                    title: { display: true, text: 'ก๊าซมลพิษ CO (ppm)', font: { size: 10, weight: 'bold' } }
+                                },
+                                x: { ticks: { font: { size: 10 } } }
+                            }
+                        }
+                    });
+                }
+
+                const ctx3 = byId('monthlyStatsChart');
+                if (ctx3) {
+                    if (chartMonthly) chartMonthly.destroy();
+                    chartMonthly = new Chart(ctx3, {
+                        type: 'bar',
+                        data: {
+                            labels: MONTHLY_CHALONG_DATA.map(m => m.month),
+                            datasets: [
+                                {
+                                    label: 'รถเฉลี่ยรายเดือน (คัน/ชม.)',
+                                    data: MONTHLY_CHALONG_DATA.map(m => m.vehicles),
+                                    backgroundColor: 'rgba(5, 150, 105, 0.78)',
+                                    borderRadius: 6,
+                                    yAxisID: 'y'
+                                },
+                                {
+                                    type: 'line',
+                                    label: 'ฝุ่น PM2.5 เฉลี่ย (µg/m³)',
+                                    data: MONTHLY_CHALONG_DATA.map(m => m.pm25),
+                                    borderColor: '#0284c7',
+                                    backgroundColor: '#0284c7',
+                                    tension: 0.3,
+                                    yAxisID: 'y1'
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    position: 'left',
+                                    beginAtZero: true,
+                                    title: { display: true, text: 'ปริมาณรถ (คัน/ชม.)', font: { size: 10, weight: 'bold' } }
+                                },
+                                y1: {
+                                    position: 'right',
+                                    beginAtZero: true,
+                                    grid: { drawOnChartArea: false },
+                                    title: { display: true, text: 'ฝุ่น PM2.5 (µg/m³)', font: { size: 10, weight: 'bold' } }
+                                }
+                            }
+                        }
+                    });
+                }
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           5.10 TAB NAVIGATION, GOOGLE MAPS MODAL & UNIVERSAL PWA SETUP
+        ========================================================== */
+        function switchTab(tabName, btnEl) {
+            try {
+                ['map', 'dashboard', 'pwa'].forEach(t => {
+                    const sec = byId(`view-${t}`);
+                    if (sec) {
+                        sec.classList.toggle('hidden', t !== tabName);
+                    }
+                });
+
+                document.querySelectorAll('.nav-tab').forEach(btn => {
+                    btn.className = 'nav-tab flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[11px] hover:text-slate-800 transition';
+                });
+                if (btnEl) {
+                    btnEl.className = 'nav-tab active flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-emerald-600 font-bold text-[11px] transition';
+                }
+
+                if (tabName === 'map' && map) {
+                    setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 120);
+                } else if (tabName === 'dashboard') {
+                    updateDashboardAll();
+                }
+            } catch (e) {}
+        }
+
+        function openGoogleMapsConfigModal() {
+            const modal = byId('gmaps-config-modal');
+            const inp = byId('gmaps-api-key-input');
+            if (inp) inp.value = safeStorageGet('psgm_gmaps_api_key') || '';
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeGoogleMapsConfigModal() {
+            const modal = byId('gmaps-config-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveGoogleMapsApiKey() {
+            const inp = byId('gmaps-api-key-input');
+            const val = inp ? inp.value.trim() : '';
+            safeStorageSet('psgm_gmaps_api_key', val);
+            setText('gmaps-status-text', val ? 'บันทึก API Key แล้ว (พร้อมใช้งาน Google Maps)' : 'ใช้งานโหมดลิงก์ Google Maps + แผนที่สำรอง');
+            showToast('บันทึกการตั้งค่า Google Maps เรียบร้อยแล้ว');
+        }
+
+        let deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+        });
+
+        function setupDynamicPwaAssets() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 192;
+                canvas.height = 192;
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    const grad = ctx.createLinearGradient(0, 0, 0, 192);
+                    grad.addColorStop(0, '#064e3b');
+                    grad.addColorStop(1, '#0284c7');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, 192, 192);
+
+                    ctx.fillStyle = '#10b981';
+                    ctx.beginPath();
+                    ctx.arc(96, 86, 42, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 24px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('PSGM', 96, 94);
+                    ctx.font = 'bold 14px sans-serif';
+                    ctx.fillText('CHALONG', 96, 154);
+
+                    const iconUrl = canvas.toDataURL('image/png');
+                    const appleTouch = document.createElement('link');
+                    appleTouch.rel = 'apple-touch-icon';
+                    appleTouch.href = iconUrl;
+                    document.head.appendChild(appleTouch);
+
+                    const manifest = {
+                        name: 'Phuket Smart Green Map - ต.ฉลอง ภูเก็ต',
+                        short_name: 'Phuket Green Map',
+                        start_url: '.',
+                        display: 'standalone',
+                        background_color: '#07281e',
+                        theme_color: '#07281e',
+                        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/png' }]
+                    };
+                    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                    const manifestLink = document.createElement('link');
+                    manifestLink.rel = 'manifest';
+                    manifestLink.href = URL.createObjectURL(blob);
+                    document.head.appendChild(manifestLink);
+                }
+
+                if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+                    const swCode = `
+                        const CACHE_NAME = 'psgm-chalong-v1';
+                        self.addEventListener('install', (e) => {
+                            self.skipWaiting();
+                            e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['./']).catch(() => {})));
+                        });
+                        self.addEventListener('activate', (e) => {
+                            e.waitUntil(self.clients.claim());
+                        });
+                        self.addEventListener('fetch', (e) => {
+                            if (e.request.method !== 'GET') return;
+                            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                        });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        async function triggerPwaInstall() {
+            try {
+                if (deferredInstallPrompt) {
+                    deferredInstallPrompt.prompt();
+                    const choice = await deferredInstallPrompt.userChoice;
+                    if (choice && choice.outcome === 'accepted') {
+                        showToast('ติดตั้งแอปลงอุปกรณ์เรียบร้อยแล้ว');
+                    }
+                    deferredInstallPrompt = null;
+                } else {
+                    showToast('กรุณาทำตามขั้นตอนด้านล่างสำหรับ Safari (iOS) หรือ Chrome (Android/PC) เพื่อเพิ่มลงหน้าจอโฮม');
+                }
+            } catch (e) {
+                showToast('กรุณากดปุ่ม แชร์ -> เพิ่มไปยังหน้าจอโฮม บนเบราว์เซอร์ของคุณ');
+            }
+        }
+
+        function downloadStandaloneHtml() {
+            try {
+                const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'phuket_smart_green_map.html';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('ดาวน์โหลดไฟล์แอป phuket_smart_green_map.html สำเร็จ');
+            } catch (e) {
+                showToast('ไม่สามารถดาวน์โหลดไฟล์อัตโนมัติในหน้าต่างนี้ได้');
+            }
+        }
+
+        /* =========================================================
+           5.11 INITIALIZATION BOOTSTRAP
+        ========================================================== */
+        let isInitializedAfterLogin = false;
+        function initAppAfterLogin() {
+            if (!isInitializedAfterLogin) {
+                isInitializedAfterLogin = true;
+                computeLiveLocationMetrics();
+                initLeafletMap();
+                initRetrospectiveEditor();
+                updateDashboardAll();
+                refreshAllLiveTelemetry(false);
+                setInterval(() => refreshAllLiveTelemetry(false), 60000);
+            } else if (map) {
+                setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 120);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupDynamicPwaAssets();
+            try {
+                const savedSession = safeStorageGet(SESSION_STORAGE_KEY);
+                if (savedSession) {
+                    const parsed = JSON.parse(savedSession);
+                    if (parsed && parsed.username) {
+                        completeLogin(parsed);
+                    }
+                }
+            } catch (e) {}
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Phuket Smart Green Map",
+  "description": "Smart environmental and traffic intelligence platform for Chalong Subdistrict, Mueang Phuket, featuring real-time air quality, temperature monitoring, AI CCTV vehicle detection, and interactive OpenStreetMap layers.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
