@@ -159,8 +159,8 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 app.post('/api/auth/guest', async (_req, res) => {
+  const guestEmail = 'guest@chalong.phuket.local';
   try {
-    const guestEmail = 'guest@chalong.phuket.local';
     const existing = await db
       .select()
       .from(users)
@@ -188,8 +188,23 @@ app.post('/api/auth/guest', async (_req, res) => {
     const token = signSessionToken(guestUser.uid, guestUser.email);
     res.json({ token, user: sanitizeUser(guestUser) });
   } catch (error) {
-    console.error('Guest login error:', error);
-    res.status(500).json({ error: 'ไม่สามารถเข้าใช้งานแบบผู้เยี่ยมชมได้ในขณะนี้' });
+    console.error('Guest DB sync fallback:', error);
+    const fallbackUid = 'guest:chalong-public';
+    const token = signSessionToken(fallbackUid, guestEmail);
+    res.json({
+      token,
+      user: {
+        id: 0,
+        uid: fallbackUid,
+        email: guestEmail,
+        displayName: 'ผู้เยี่ยมชม ต.ฉลอง',
+        authProvider: 'guest',
+        role: 'guest',
+        subdistrict: 'ฉลอง',
+        district: 'เมืองภูเก็ต',
+        createdAt: new Date(),
+      },
+    });
   }
 });
 
@@ -291,6 +306,13 @@ app.get('/api/auth/me', requireAuth, async (req: AuthRequest, res) => {
 app.patch('/api/auth/profile', requireAuth, async (req: AuthRequest, res) => {
   try {
     const authUser = req.authUser!;
+    if (authUser.id === 0) {
+      res.status(400).json({
+        error: 'โหมดผู้เยี่ยมชมไม่สามารถบันทึกข้อมูลถาวรได้ กรุณาสมัครสมาชิกหรือเข้าสู่ระบบด้วยอีเมล',
+      });
+      return;
+    }
+
     const displayName = String(req.body?.displayName ?? '').trim();
     const subdistrict = String(req.body?.subdistrict ?? '').trim();
     const district = String(req.body?.district ?? '').trim();
@@ -1639,6 +1661,10 @@ app.get('/api/statistics/export.csv', requireAuth, async (req, res) => {
 async function startServer() {
   const isProd = process.env['NODE_ENV'] === 'production' && fs.existsSync(path.join(__dirname, 'dist'));
   const httpServer = http.createServer(app);
+
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'ไม่พบ API ที่ร้องขอ' });
+  });
 
   if (isProd) {
     const distDir = path.join(__dirname, 'dist');

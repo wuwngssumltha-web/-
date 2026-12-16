@@ -141,6 +141,10 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
     }
   };
 
+  const isInAppBrowser =
+    typeof navigator !== 'undefined' &&
+    /FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(navigator.userAgent);
+
   const handleGoogleSignIn = async () => {
     clearFeedback();
     setLoading(true);
@@ -156,11 +160,28 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
       }
       onAuthenticated(data.user);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง',
-      );
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/unauthorized-domain') {
+        setError(
+          'โดเมนที่เผยแพร่นี้ยังไม่ได้รับอนุญาตใน Firebase Console (Authorized domains) สามารถกด "เข้าใช้งานทันที (โหมดผู้เยี่ยมชม ต.ฉลอง)" ด้านล่างเพื่อใช้งานแผนที่ได้ทันที',
+        );
+      } else if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/cancelled-popup-request' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        setError(
+          'เบราว์เซอร์ภายในแอป (เช่น Instagram/LINE) บล็อกหน้าต่างเข้าสู่ระบบ Google กรุณาเปิดลิงก์ใน Safari/Chrome หรือกด "เข้าใช้งานทันที (โหมดผู้เยี่ยมชม ต.ฉลอง)" ด้านล่าง',
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
+        setError('ปิดหน้าต่างเข้าสู่ระบบ Google ก่อนดำเนินการเสร็จสิ้น กรุณาลองใหม่หรือใช้งานโหมดผู้เยี่ยมชม');
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง',
+        );
+      }
     } finally {
       setLoading(false);
     }

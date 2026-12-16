@@ -22,7 +22,13 @@ import {
   fetchLiveAmbientTelemetry,
   type AmbientTelemetry,
 } from './lib/chalong-live.ts';
-import { auth, authFetch, getMemorySessionToken, logOutAll } from './lib/firebase.ts';
+import {
+  auth,
+  authFetch,
+  getMemorySessionToken,
+  logOutAll,
+  setMemorySessionToken,
+} from './lib/firebase.ts';
 import type { MapLocation, NavTab, UserProfile } from './types.ts';
 
 export default function App() {

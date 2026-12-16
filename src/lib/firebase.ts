@@ -6,11 +6,30 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const googleAuthProvider = new GoogleAuthProvider();
 
-// In-memory session token for Email/Password accounts (never persisted to localStorage)
-let memorySessionToken: string | null = null;
+const SESSION_STORAGE_KEY = 'psgm_session_token';
+
+// In-memory + sessionStorage session token for Email/Password & Guest accounts
+let memorySessionToken: string | null = (() => {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage.getItem(SESSION_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+})();
 
 export function setMemorySessionToken(token: string | null): void {
   memorySessionToken = token;
+  try {
+    if (typeof window !== 'undefined') {
+      if (token) {
+        window.sessionStorage.setItem(SESSION_STORAGE_KEY, token);
+      } else {
+        window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage errors in restricted webviews
+  }
 }
 
 export function getMemorySessionToken(): string | null {
@@ -20,7 +39,7 @@ export function getMemorySessionToken(): string | null {
 export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
 
 export async function logOutAll(): Promise<void> {
-  memorySessionToken = null;
+  setMemorySessionToken(null);
   if (auth.currentUser) {
     await signOut(auth);
   }
