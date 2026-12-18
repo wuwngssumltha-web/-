@@ -224,11 +224,10 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
           <div className="flex items-center gap-3.5">
             {!logoImgFailed ? (
               <img
-                src="/src/assets/images/app_brand_emblem_1797396768169.jpg"
+                src="/assets/aistudio/1c95b230-5acf-45a7-b7a3-4177cef2ec7d_add87bd9.png"
                 alt="Phuket Smart Green Map"
-                referrerPolicy="no-referrer"
                 onError={() => setLogoImgFailed(true)}
-                className="h-11 w-11 rounded-xl object-cover border border-white/20 shadow-sm"
+                className="h-12 w-12 rounded-xl object-cover border border-white/25 shadow-sm"
               />
             ) : (
               <div className="h-11 w-11 rounded-xl bg-emerald-600 flex items-center justify-center border border-white/20">
@@ -294,6 +293,14 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
               {mode === 'reset' && 'กรอกรหัสยืนยัน 6 หลักและกำหนดรหัสผ่านใหม่ของคุณ'}
             </p>
           </div>
+
+          {isInAppBrowser && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 leading-relaxed">
+              กำลังเปิดผ่านเบราว์เซอร์ภายในแอป (เช่น Instagram/LINE) หากเข้าสู่ระบบด้วย Google ไม่ผ่าน กรุณาเปิดใน{' '}
+              <strong>Safari / Chrome</strong> หรือกด{' '}
+              <strong>&ldquo;เข้าใช้งานทันที (โหมดผู้เยี่ยมชม ต.ฉลอง)&rdquo;</strong> ด้านล่างได้เลย
+            </div>
+          )}
 
           {error && (
             <div

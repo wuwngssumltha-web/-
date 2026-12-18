@@ -37,6 +37,7 @@ import { authFetch } from '../lib/firebase.ts';
 import {
   computeBearingDeg,
   fetchOsrmPolyline,
+  getTimeTrafficMultiplier,
   haversineKm,
   isOutsideChalongArea,
   resolvePlaceOrCoords,
@@ -145,6 +146,8 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
 
   const trafficLayerRef = useRef<google.maps.TrafficLayer | null>(null);
   const polylinesRef = useRef<google.maps.Polyline[]>([]);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const previewRouteRef = useRef<PreviewRouteBundle | null>(null);
   const lastFetchedRouteKeyRef = useRef<string | null>(null);
   const inFlightRouteRef = useRef<{
     key: string;
@@ -189,8 +192,8 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
   const [origin, setOrigin] = useState<OriginPoint>({
     id: 'chalong-circle',
     name: 'ห้าแยกฉลอง (Chalong Circle)',
-    lat: 7.8222,
-    lng: 98.3406,
+    lat: 7.82213,
+    lng: 98.34092,
   });
   const [destId, setDestId] = useState<string>('wat-chalong');
   const [travelMode, setTravelMode] = useState<NavTravelMode>('car');
@@ -214,8 +217,8 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
   const [gpsAccuracyM, setGpsAccuracyM] = useState<number | null>(null);
   const [gpsHasFix, setGpsHasFix] = useState(false);
   const [gpsPos, setGpsPos] = useState<{ lat: number; lng: number; bearing: number }>({
-    lat: 7.8222,
-    lng: 98.3406,
+    lat: 7.82213,
+    lng: 98.34092,
     bearing: 0,
   });
 
@@ -258,13 +261,37 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
   const [newLocForm, setNewLocForm] = useState({
     nameTh: '',
     category: 'school',
-    lat: '7.8365',
-    lng: '98.3420',
+    lat: '7.83397',
+    lng: '98.33811',
     hasTraffic: true,
     hasAir: true,
     hasTemperature: true,
     dataSourceName: 'จุดตรวจวัดภาคสนามตำบลฉลอง',
   });
+
+  useEffect(() => {
+    previewRouteRef.current = previewRoute;
+  }, [previewRoute]);
+
+  useEffect(() => {
+    if (!searchFocused) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) {
+        setSearchFocused(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [searchFocused]);
 
   const filteredLocations = useMemo(() => {
     if (activeFilter === 'schools') {
@@ -444,6 +471,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
   const resolveDestinationObject = useCallback(
     (dId: string): EnrichedChalongLocation | null => {
       if (customDestPlace && dId === customDestPlace.id) {
+        const estVehicles = Math.max(25, Math.round(620 * getTimeTrafficMultiplier()));
         return {
           id: customDestPlace.id,
           code: customDestPlace.id.toUpperCase(),
@@ -452,16 +480,16 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
           category: 'place',
           lat: customDestPlace.lat,
           lng: customDestPlace.lng,
-          vehicles: 620,
+          vehicles: estVehicles,
           pm25: ambient.pm25,
           pm10: ambient.pm10,
           temp: ambient.temp,
-          co: 1.9,
-          no2: 24,
-          co2: 148,
-          vibe: 76,
-          trafficStatus: 'คล่องตัว',
-          trafficColor: '#059669',
+          co: Number((((ambient.coUg ?? 230) / 1145) + estVehicles / 2200).toFixed(2)),
+          no2: Math.round(((ambient.no2Ug ?? 8) / 1.88) + estVehicles / 95),
+          co2: Math.round(estVehicles * 0.22),
+          vibe: 78,
+          trafficStatus: estVehicles >= 1050 ? 'หนาแน่น' : estVehicles >= 650 ? 'ชะลอตัว' : 'คล่องตัว',
+          trafficColor: estVehicles >= 1050 ? '#dc2626' : estVehicles >= 650 ? '#d97706' : '#059669',
           roadDesc: customDestPlace.address || 'สถานที่จาก Google Maps',
           advice: 'ใช้เส้นทางแนะนำจาก Google Maps Routes API',
         };
@@ -494,9 +522,10 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
         return res;
       }
 
-      if (lastFetchedRouteKeyRef.current === requestKey && previewRoute) {
+      if (lastFetchedRouteKeyRef.current === requestKey && previewRouteRef.current) {
+        const cached = { ...previewRouteRef.current, activeKind: kind };
         setPreviewRoute((prev) => (prev ? { ...prev, activeKind: kind } : prev));
-        return { ...previewRoute, activeKind: kind };
+        return cached;
       }
 
       setCalculatingRoute(true);
@@ -527,12 +556,14 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
               fields: ['path', 'distanceMeters', 'durationMillis', 'viewport', 'legs'],
             });
 
+            let effectiveMode = gTravelMode;
             let mainRes;
             try {
-              mainRes = await routesLib.Route.computeRoutes(buildReq(gTravelMode));
+              mainRes = await routesLib.Route.computeRoutes(buildReq(effectiveMode));
             } catch (err) {
               // If TWO_WHEELER isn't supported for an out-of-province leg, fall back once to DRIVING (unless quota/403/400)
-              if (gTravelMode === 'TWO_WHEELER' && !isNonRetryableRouteError(err)) {
+              if (effectiveMode === 'TWO_WHEELER' && !isNonRetryableRouteError(err)) {
+                effectiveMode = 'DRIVING';
                 mainRes = await routesLib.Route.computeRoutes(buildReq('DRIVING'));
               } else {
                 throw err;
@@ -573,7 +604,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
                 try {
                   const scRes = await routesLib.Route.computeRoutes(
                     buildReq(
-                      mainRes.routes?.[0] ? gTravelMode : 'DRIVING',
+                      effectiveMode,
                       [{ location: { lat: via.lat, lng: via.lng }, via: true }],
                     ),
                   );
@@ -683,25 +714,46 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
         ];
 
         let shortGeom = mainGeom;
-        let shortLabel = 'เส้นทางลัดเลี่ยงจุดรถติด';
+        let shortLabel = 'เส้นทางแนะนำ';
+        let shortViaUsed: { name: string; lat: number; lng: number } | null = null;
         if (via) {
           const candidate = await fetchOsrmPolyline([
             [orig.lat, orig.lng],
             [via.lat, via.lng],
             [dest.lat, dest.lng],
           ]);
-          if (candidate.distKm <= mainGeom.distKm * 1.15) {
+          if (candidate.distKm <= mainGeom.distKm * 1.25) {
             shortGeom = candidate;
             shortLabel = `ลัดผ่าน ${via.name}`;
+            shortViaUsed = via;
           }
         }
-        const shortDistKm = Number(
-          Math.min(shortGeom.distKm, Math.max(0.4, mainGeom.distKm * 0.92)).toFixed(1),
-        );
-        const shortMinutes = Math.max(
-          1,
-          Math.min(mainMinutes, computeModeDurationMinutes(shortDistKm, true, mode)),
-        );
+        const shortDistKm = Number(Math.max(0.2, shortGeom.distKm).toFixed(1));
+        const shortMinutes = computeModeDurationMinutes(shortDistKm, Boolean(shortViaUsed), mode);
+        const shortFallbackSteps: RouteStepItem[] = shortViaUsed
+          ? [
+              {
+                instruction: `ออกเดินทางจาก ${orig.name.split('(')[0].trim()} มุ่งหน้าสู่ทางลัด ${shortViaUsed.name}`,
+                maneuver: 'DEPART',
+                distanceMeters: Math.round((shortDistKm * 1000) / 2),
+                durationSec: Math.round((shortMinutes * 60) / 2),
+                startLat: orig.lat,
+                startLng: orig.lng,
+                endLat: shortViaUsed.lat,
+                endLng: shortViaUsed.lng,
+              },
+              {
+                instruction: `ใช้เส้นทาง${shortLabel} ต่อไปยัง ${dest.name}`,
+                maneuver: 'STRAIGHT',
+                distanceMeters: Math.round((shortDistKm * 1000) / 2),
+                durationSec: Math.round((shortMinutes * 60) / 2),
+                startLat: shortViaUsed.lat,
+                startLng: shortViaUsed.lng,
+                endLat: dest.lat,
+                endLng: dest.lng,
+              },
+            ]
+          : fallbackSteps;
 
         lastFetchedRouteKeyRef.current = requestKey;
         return {
@@ -728,7 +780,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
             latlngs: shortGeom.latlngs,
             distKm: shortDistKm,
             minutes: shortMinutes,
-            steps: fallbackSteps,
+            steps: shortFallbackSteps,
             googleRoute: null,
             warnings: [],
           },
@@ -750,7 +802,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
         setCalculatingRoute(false);
       }
     },
-    [origin, destId, travelMode, resolveDestinationObject, routesLib, previewRoute, computeModeDurationMinutes],
+    [origin, destId, travelMode, resolveDestinationObject, routesLib, computeModeDurationMinutes],
   );
 
   const openRoutePlanner = useCallback(
@@ -823,7 +875,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
   const handleApplyGmapsOrigin = async () => {
     const queryText = gmapsOriginText.trim();
     if (!queryText) {
-      notify('กรุณาพิมพ์ชื่อสถานที่ ลิงก์ Google Maps หรือพิกัด เช่น 7.8222, 98.3406');
+      notify('กรุณาพิมพ์ชื่อสถานที่ ลิงก์ Google Maps หรือพิกัด เช่น 7.82213, 98.34092');
       return;
     }
     notify('กำลังค้นหาพิกัดจุดเริ่มต้นจาก Google Maps...');
@@ -870,7 +922,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
     }
 
     if (!resolved) {
-      notify('ไม่พบพิกัดหรือชื่อสถานที่ กรุณาลองพิมพ์ชื่อสถานที่ หรือพิกัด เช่น 7.8222, 98.3406');
+      notify('ไม่พบพิกัดหรือชื่อสถานที่ กรุณาลองพิมพ์ชื่อสถานที่ หรือพิกัด เช่น 7.82213, 98.34092');
       return;
     }
 
@@ -940,7 +992,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
   };
 
   const interpolateOnPolyline = useCallback((pts: Array<[number, number]>, progress: number) => {
-    if (!pts.length) return { lat: 7.8222, lng: 98.3406, bearing: 0 };
+    if (!pts.length) return { lat: 7.82213, lng: 98.34092, bearing: 0 };
     if (pts.length === 1 || progress <= 0) {
       const b = pts.length > 1 ? computeBearingDeg(pts[0][0], pts[0][1], pts[1][0], pts[1][1]) : 0;
       return { lat: pts[0][0], lng: pts[0][1], bearing: b };
@@ -1283,17 +1335,34 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
     if (!previewRoute || previewRoute.activeKind === kind) return;
     const chosen = previewRoute[kind];
     if (!chosen || chosen.latlngs.length < 2) return;
+
+    let nextProgress = 0;
+    if (gpsActive && gpsLiveRef.current.progress > 0.03) {
+      const refLat = gpsLiveRef.current.lat ?? gpsPos.lat;
+      const refLng = gpsLiveRef.current.lng ?? gpsPos.lng;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < chosen.latlngs.length; i++) {
+        const d = haversineKm(refLat, refLng, chosen.latlngs[i][0], chosen.latlngs[i][1]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      nextProgress = chosen.latlngs.length > 1 ? bestIdx / (chosen.latlngs.length - 1) : 0;
+    }
+
     setPreviewRoute({ ...previewRoute, activeKind: kind });
     gpsLiveRef.current.latlngs = chosen.latlngs;
     gpsLiveRef.current.steps = chosen.steps;
     gpsLiveRef.current.totalDistKm = chosen.distKm;
     gpsLiveRef.current.totalMinutes = chosen.minutes;
-    gpsLiveRef.current.progress = 0;
+    gpsLiveRef.current.progress = nextProgress;
     lastSpokenKeyRef.current = '';
-    setGpsProgress(0);
-    const startPos = interpolateOnPolyline(chosen.latlngs, 0);
-    setGpsPos(startPos);
-    updateNavigationCamera(startPos.lat, startPos.lng, startPos.bearing, true);
+    setGpsProgress(nextProgress);
+    const nextPos = interpolateOnPolyline(chosen.latlngs, nextProgress);
+    setGpsPos(nextPos);
+    updateNavigationCamera(nextPos.lat, nextPos.lng, nextPos.bearing, true);
     notify(kind === 'shortcut' ? `เปลี่ยนเป็นทางลัด: ${chosen.label}` : 'เปลี่ยนกลับสู่เส้นทางหลัก');
   };
 
@@ -1372,7 +1441,8 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
 
   const nearestTelemetry = useMemo(() => {
     if (!locations.length) {
-      return { pm25: ambient.pm25, temp: ambient.temp, vehicles: 850, co: 2.4, vibe: 75 };
+      const est = Math.max(25, Math.round(680 * getTimeTrafficMultiplier()));
+      return { pm25: ambient.pm25, temp: ambient.temp, vehicles: est, co: 0.45, vibe: 78 };
     }
     let best = locations[0];
     let bestDist = Infinity;
@@ -1404,8 +1474,8 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
       setNewLocForm({
         nameTh: '',
         category: 'school',
-        lat: '7.8365',
-        lng: '98.3420',
+        lat: '7.83397',
+        lng: '98.33811',
         hasTraffic: true,
         hasAir: true,
         hasTemperature: true,
@@ -1609,12 +1679,17 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
       {!gpsActive && (
         <div className="absolute top-3 left-3 right-3 z-[420] flex flex-col gap-2 pointer-events-none">
           <div className="flex items-center gap-2 pointer-events-auto">
-            <div className="relative flex-1">
+            <div ref={searchBoxRef} className="relative flex-1">
               <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onFocus={() => setSearchFocused(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setSearchFocused(false);
+                  }
+                }}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setSearchFocused(true);
@@ -1733,7 +1808,10 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
               { id: 'temp' as FilterMode, label: '🌡️ อุณหภูมิ (°C)' },
               { id: 'gas' as FilterMode, label: '💨 ก๊าซมลพิษ (ppm)' },
               { id: 'vibe' as FilterMode, label: '🌿 Green Vibe (คะแนน)' },
-              { id: 'schools' as FilterMode, label: '🎓 โรงเรียน (4 แห่ง)' },
+              {
+                id: 'schools' as FilterMode,
+                label: `🎓 โรงเรียน (${locations.filter((l) => l.category === 'school').length} แห่ง)`,
+              },
             ].map((pill) => {
               const active = activeFilter === pill.id;
               return (
@@ -2538,7 +2616,7 @@ const SmartMapInner: React.FC<SmartMapViewProps> = ({
                       type="text"
                       value={gmapsOriginText}
                       onChange={(e) => setGmapsOriginText(e.target.value)}
-                      placeholder="พิมพ์ชื่อสถานที่ ลิงก์ Google Maps หรือพิกัด เช่น 7.8222, 98.3406"
+                      placeholder="พิมพ์ชื่อสถานที่ ลิงก์ Google Maps หรือพิกัด เช่น 7.82213, 98.34092"
                       className="flex-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800"
                     />
                     <button

@@ -44,6 +44,15 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '12mb' }));
 
+function getBangkokDateKey(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
 function computeCongestionLevel(total: number): 'green' | 'yellow' | 'orange' | 'red' {
   if (total >= 1050) return 'red';
   if (total >= 680) return 'orange';
@@ -558,20 +567,20 @@ app.get('/api/dashboard', requireAuth, async (_req, res) => {
 // ========================
 app.get('/api/map/stations', requireAuth, async (_req, res) => {
   try {
-    await ensureStationsInitialized();
+    await syncChalongEnvironmentalTelemetry(false);
     const [locations, trStations, aqStations, latestCounts, latestDust, latestGases, latestTemps] =
       await Promise.all([
         db.select().from(mapLocations).orderBy(asc(mapLocations.id)),
         db.select().from(trafficStations),
         db.select().from(airQualityStations),
-        db.select().from(vehicleCounts).orderBy(desc(vehicleCounts.measuredAt)).limit(100),
-        db.select().from(dustMeasurements).orderBy(desc(dustMeasurements.measuredAt)).limit(100),
-        db.select().from(gasMeasurements).orderBy(desc(gasMeasurements.measuredAt)).limit(200),
+        db.select().from(vehicleCounts).orderBy(desc(vehicleCounts.measuredAt)).limit(300),
+        db.select().from(dustMeasurements).orderBy(desc(dustMeasurements.measuredAt)).limit(300),
+        db.select().from(gasMeasurements).orderBy(desc(gasMeasurements.measuredAt)).limit(500),
         db
           .select()
           .from(temperatureMeasurements)
           .orderBy(desc(temperatureMeasurements.measuredAt))
-          .limit(100),
+          .limit(300),
       ]);
 
     const seedMap = new Map(CHALONG_STATIONS.map((s) => [s.code, s]));
@@ -1266,7 +1275,7 @@ app.get('/api/air-quality', requireAuth, async (_req, res) => {
     >();
 
     for (const d of dustRows) {
-      const day = d.measuredAt.toISOString().slice(0, 10);
+      const day = getBangkokDateKey(d.measuredAt);
       const b = dailyMap.get(day) ?? {
         date: day,
         pm25: [],
@@ -1283,7 +1292,7 @@ app.get('/api/air-quality', requireAuth, async (_req, res) => {
     }
 
     for (const g of gasRows) {
-      const day = g.measuredAt.toISOString().slice(0, 10);
+      const day = getBangkokDateKey(g.measuredAt);
       const b = dailyMap.get(day) ?? {
         date: day,
         pm25: [],
@@ -1483,7 +1492,7 @@ app.get('/api/temperature', requireAuth, async (_req, res) => {
     >();
 
     for (const r of rows) {
-      const day = r.measuredAt.toISOString().slice(0, 10);
+      const day = getBangkokDateKey(r.measuredAt);
       const b = dailyMap.get(day) ?? {
         date: day,
         temps: [],

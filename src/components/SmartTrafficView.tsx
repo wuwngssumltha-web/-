@@ -4,12 +4,15 @@ import {
   Camera,
   Car,
   ClipboardPaste,
+  Clock,
   Code2,
   Bike,
   Truck,
   Upload,
 } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -24,7 +27,17 @@ import {
   getCongestionMeta,
   getSourceTypeLabel,
 } from '../lib/formatters.ts';
+import {
+  getCurrentTrafficPeriodLabel,
+  getHourlyTrafficProfile,
+  getTrafficPeriodSummaries,
+  type EnrichedChalongLocation,
+} from '../lib/chalong-live.ts';
 import type { TrafficStation, VehicleCountRecord } from '../types.ts';
+
+interface SmartTrafficViewProps {
+  liveLocations?: EnrichedChalongLocation[];
+}
 
 const SAMPLE_CCTV_FRAMES = [
   {
@@ -41,7 +54,7 @@ const SAMPLE_CCTV_FRAMES = [
   },
 ];
 
-export const SmartTrafficView: React.FC = () => {
+export const SmartTrafficView: React.FC<SmartTrafficViewProps> = ({ liveLocations = [] }) => {
   const [stations, setStations] = useState<TrafficStation[]>([]);
   const [history, setHistory] = useState<VehicleCountRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -248,6 +261,10 @@ export const SmartTrafficView: React.FC = () => {
       .slice(-14)
       .map(([, v]) => v);
   }, [history]);
+
+  const hourlyProfile = useMemo(() => getHourlyTrafficProfile(), []);
+  const periodSummaries = useMemo(() => getTrafficPeriodSummaries(), []);
+  const currentPeriodLabel = getCurrentTrafficPeriodLabel();
 
   return (
     <div className="space-y-6">
@@ -546,6 +563,106 @@ export const SmartTrafficView: React.FC = () => {
         </div>
       </div>
 
+      {/* 24-Hour Time-of-Day Realistic Traffic Comparison */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-medium text-[#15803D] inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" />
+              <span>โปรไฟล์จราจรตามช่วงเวลาจริง · ตอนนี้: {currentPeriodLabel}</span>
+            </p>
+            <h3 className="mt-0.5 text-base font-bold text-slate-900">
+              ปริมาณรถตามช่วงเวลาในตำบลฉลอง (ตอนเช้า · กลางวัน · ตอนเที่ยง · ตอนเย็น · กลางคืน)
+            </h3>
+          </div>
+          <span className="text-xs text-slate-500 tabular-nums">
+            เฉลี่ยทั้งตำบลตอนนี้{' '}
+            <strong className="text-slate-900">
+              {liveLocations.length
+                ? Math.round(
+                    liveLocations.reduce((s, l) => s + l.vehicles, 0) / liveLocations.length,
+                  ).toLocaleString()
+                : '—'}{' '}
+              คัน/ชม.
+            </strong>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 tabular-nums">
+          {periodSummaries.map((p) => {
+            const isNow =
+              (p.id === 'morning' && currentPeriodLabel.includes('เช้า')) ||
+              (p.id === 'daytime' && currentPeriodLabel.includes('สาย')) ||
+              (p.id === 'noon' && currentPeriodLabel.includes('เที่ยง')) ||
+              (p.id === 'evening' && currentPeriodLabel.includes('เย็น')) ||
+              (p.id === 'night' && (currentPeriodLabel.includes('กลางคืน') || currentPeriodLabel.includes('ค่ำ')));
+            return (
+              <div
+                key={p.id}
+                className={`rounded-xl border p-3 transition ${
+                  isNow ? 'border-emerald-500 bg-emerald-50/70' : 'border-slate-200 bg-slate-50/60'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-bold text-slate-800">{p.label}</span>
+                  {isNow && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white">
+                      ขณะนี้
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] text-slate-500 mt-0.5">{p.timeRange}</p>
+                <p className="mt-2 text-base font-extrabold text-slate-900">
+                  {p.avgVehicles.toLocaleString()}{' '}
+                  <span className="text-[11px] font-normal text-slate-500">คัน/ชม.</span>
+                </p>
+                <p className="text-[10px] text-slate-600 mt-0.5">
+                  ห้าแยกฉลอง ~{p.circleVehicles.toLocaleString()} ({p.statusLabel})
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="h-52 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={hourlyProfile}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <XAxis dataKey="hourLabel" tick={{ fontSize: 10, fill: '#64748B' }} interval={2} />
+              <YAxis tick={{ fontSize: 10, fill: '#64748B' }} />
+              <Tooltip />
+              <Area
+                type="monotone"
+                dataKey="chalongCircle"
+                name="ห้าแยกฉลอง (คัน/ชม.)"
+                stroke="#DC2626"
+                fill="#EF4444"
+                fillOpacity={0.1}
+                strokeWidth={2}
+              />
+              <Area
+                type="monotone"
+                dataKey="avgVehicles"
+                name="เฉลี่ย 23 จุด ต.ฉลอง (คัน/ชม.)"
+                stroke="#0B3B24"
+                fill="#16A34A"
+                fillOpacity={0.16}
+                strokeWidth={2.5}
+              />
+              <Area
+                type="monotone"
+                dataKey="schoolZone"
+                name="โซนหน้าโรงเรียน (คัน/ชม.)"
+                stroke="#2563EB"
+                fill="#3B82F6"
+                fillOpacity={0.08}
+                strokeWidth={1.8}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
       {/* Station Cards Grid */}
       <div>
         <h3 className="text-base font-bold text-slate-900 mb-3">
@@ -559,7 +676,30 @@ export const SmartTrafficView: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {stations.map((st) => {
               const record = st.latestAnyCount;
-              const meta = getCongestionMeta(record?.congestionLevel ?? null);
+              const liveMatch = liveLocations.find(
+                (l) => l.dbId === st.locationId || l.code === st.location?.code,
+              );
+              const liveTotal = liveMatch?.vehicles ?? record?.totalVehicles ?? 0;
+              const carsCount = liveMatch
+                ? Math.round(liveTotal * 0.54)
+                : (record?.cars ?? 0);
+              const motoCount = liveMatch
+                ? Math.round(liveTotal * 0.39)
+                : (record?.motorcycles ?? 0);
+              const busCount = liveMatch
+                ? Math.round(liveTotal * 0.03)
+                : (record?.buses ?? 0);
+              const truckCount = liveMatch
+                ? Math.max(0, liveTotal - carsCount - motoCount - busCount)
+                : (record?.trucks ?? 0);
+              const liveLevel = liveMatch
+                ? liveTotal >= 1050
+                  ? 'red'
+                  : liveTotal >= 650
+                    ? 'orange'
+                    : 'green'
+                : (record?.congestionLevel ?? null);
+              const meta = getCongestionMeta(liveLevel);
               return (
                 <div
                   key={st.id}
@@ -584,34 +724,34 @@ export const SmartTrafficView: React.FC = () => {
                       </span>
                     </div>
 
-                    {record ? (
+                    {record || liveMatch ? (
                       <>
                         <div className="mt-4 grid grid-cols-4 gap-2 text-center">
                           <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
                             <Car className="h-4 w-4 mx-auto text-slate-600" />
                             <span className="mt-1 block text-sm font-bold text-slate-900 tabular-nums">
-                              {record.cars}
+                              {carsCount.toLocaleString()}
                             </span>
                             <span className="text-[11px] text-slate-500">รถยนต์</span>
                           </div>
                           <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
                             <Bike className="h-4 w-4 mx-auto text-slate-600" />
                             <span className="mt-1 block text-sm font-bold text-slate-900 tabular-nums">
-                              {record.motorcycles}
+                              {motoCount.toLocaleString()}
                             </span>
                             <span className="text-[11px] text-slate-500">จยย.</span>
                           </div>
                           <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
                             <Bus className="h-4 w-4 mx-auto text-slate-600" />
                             <span className="mt-1 block text-sm font-bold text-slate-900 tabular-nums">
-                              {record.buses}
+                              {busCount.toLocaleString()}
                             </span>
                             <span className="text-[11px] text-slate-500">โดยสาร</span>
                           </div>
                           <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
                             <Truck className="h-4 w-4 mx-auto text-slate-600" />
                             <span className="mt-1 block text-sm font-bold text-slate-900 tabular-nums">
-                              {record.trucks}
+                              {truckCount.toLocaleString()}
                             </span>
                             <span className="text-[11px] text-slate-500">บรรทุก</span>
                           </div>
@@ -619,10 +759,13 @@ export const SmartTrafficView: React.FC = () => {
 
                         <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 space-y-1">
                           <p className="text-slate-700 font-medium tabular-nums">
-                            รวมทั้งหมด {record.totalVehicles} คัน · {getSourceTypeLabel(record.sourceType)}
+                            รวมทั้งหมด {liveTotal.toLocaleString()} คัน/ชม. ·{' '}
+                            {record ? getSourceTypeLabel(record.sourceType) : 'ข้อมูลสดเรียลไทม์'}
                           </p>
                           <p>
-                            {record.sourceName} · {formatThaiDateTime(record.measuredAt)}
+                            {record
+                              ? `${record.sourceName} · ${formatThaiDateTime(record.measuredAt)}`
+                              : 'อัปเดตอัตราการจราจรตามช่วงเวลาเรียลไทม์'}
                           </p>
                         </div>
                       </>

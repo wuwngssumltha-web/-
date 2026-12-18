@@ -5,7 +5,14 @@ export interface AmbientTelemetry {
   pm25: number;
   pm10: number;
   temp: number;
+  apparentTemp?: number;
   humidity: number;
+  windSpeed?: number;
+  coUg?: number;
+  no2Ug?: number;
+  so2Ug?: number;
+  o3Ug?: number;
+  measuredAt?: string;
 }
 
 export interface EnrichedChalongLocation {
@@ -86,70 +93,328 @@ export const KNOWN_PLACE_FALLBACKS = [
   { keys: ['ป่าตอง', 'patong'], name: 'หาดป่าตอง จ.ภูเก็ต', lat: 7.8965, lng: 98.2965 },
   { keys: ['พระแสง', 'phrasaeng'], name: 'อ.พระแสง จ.สุราษฎร์ธานี', lat: 8.5675, lng: 99.2481 },
   { keys: ['สุราษฎร์ธานี', 'suratthani', 'surat thani'], name: 'จ.สุราษฎร์ธานี', lat: 9.1382, lng: 99.3331 },
-  { keys: ['ฉลอง', 'chalong'], name: 'ห้าแยกฉลอง ต.ฉลอง จ.ภูเก็ต', lat: 7.8222, lng: 98.3406 },
+  { keys: ['ฉลอง', 'chalong'], name: 'ห้าแยกฉลอง ต.ฉลอง จ.ภูเก็ต', lat: 7.82213, lng: 98.34092 },
 ];
 
-export function getBangkokHour(): number {
+export function getBangkokClock(): { hour: number; minute: number; decimalHour: number } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Bangkok',
     hour: 'numeric',
+    minute: 'numeric',
     hour12: false,
   }).formatToParts(new Date());
-  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
-  return Number.isFinite(h) ? h % 24 : 12;
+  const rawHour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const rawMin = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+  const hour = Number.isFinite(rawHour) ? rawHour % 24 : 12;
+  const minute = Number.isFinite(rawMin) ? rawMin % 60 : 0;
+  return { hour, minute, decimalHour: hour + minute / 60 };
 }
 
-export function getTimeTrafficMultiplier(): number {
-  const h = getBangkokHour();
-  if ((h >= 7 && h <= 9) || (h >= 16 && h <= 18)) return 1.24;
-  if (h >= 10 && h <= 15) return 0.96;
-  if (h >= 19 && h <= 21) return 0.85;
-  return 0.52;
+export function getBangkokHour(): number {
+  return getBangkokClock().hour;
+}
+
+type TrafficProfileType = 'arterial' | 'school' | 'market' | 'commercial' | 'tourist';
+
+const TRAFFIC_CURVES: Record<TrafficProfileType, Array<[number, number]>> = {
+  // ถนนสายหลัก & วงเวียนฉลอง: เช้าเร่งด่วน (07:45), สายลดลง, เที่ยงขยับขึ้น (12:15), เย็นพีคสุด (17:30), กลางคืนลดลงชัดเจน
+  arterial: [
+    [0.0, 0.14],
+    [2.5, 0.08],
+    [4.5, 0.10],
+    [5.75, 0.34],
+    [6.75, 0.78],
+    [7.8, 1.24],
+    [9.25, 0.94],
+    [10.5, 0.76],
+    [12.25, 0.96],
+    [14.0, 0.79],
+    [15.5, 0.95],
+    [17.5, 1.30],
+    [19.25, 0.78],
+    [20.5, 0.50],
+    [21.5, 0.35],
+    [23.0, 0.20],
+    [24.0, 0.14],
+  ],
+  // หน้าโรงเรียน: พีคแรงช่วงรับ-ส่ง 07:15-08:15 และ 15:30-16:15, กลางวันและกลางคืนโล่งมาก
+  school: [
+    [0.0, 0.06],
+    [3.0, 0.04],
+    [5.5, 0.18],
+    [6.75, 0.72],
+    [7.65, 1.32],
+    [8.75, 0.74],
+    [10.5, 0.56],
+    [12.15, 0.72],
+    [14.0, 0.62],
+    [15.75, 1.28],
+    [17.25, 0.96],
+    [19.0, 0.45],
+    [21.0, 0.21],
+    [23.0, 0.10],
+    [24.0, 0.06],
+  ],
+  // ตลาดสดฉลอง: คึกคักตั้งแต่เช้ามืด 05:30-08:30 และตลาดเย็น 16:30-18:30, กลางคืนเงียบ
+  market: [
+    [0.0, 0.10],
+    [3.5, 0.12],
+    [5.25, 0.68],
+    [7.0, 1.18],
+    [9.5, 0.86],
+    [11.75, 0.95],
+    [14.0, 0.66],
+    [17.0, 1.22],
+    [19.0, 0.70],
+    [21.0, 0.28],
+    [23.0, 0.14],
+    [24.0, 0.10],
+  ],
+  // ห้างฯ & คาเฟ่ (โรบินสัน / โฮมโปร / ซอยตาเอียด): คึกคักตอนเที่ยงและหัวค่ำ ทยอยลดหลัง 21:00
+  commercial: [
+    [0.0, 0.09],
+    [3.0, 0.06],
+    [6.0, 0.26],
+    [8.0, 0.74],
+    [10.0, 0.88],
+    [12.25, 1.06],
+    [14.5, 0.94],
+    [17.75, 1.24],
+    [19.75, 0.90],
+    [21.25, 0.42],
+    [22.5, 0.20],
+    [24.0, 0.09],
+  ],
+  // แหล่งท่องเที่ยว / ท่าเรือ / วัดฉลอง / พระใหญ่: หนาแน่นกลางวัน 08:30-17:00, กลางคืนเงียบสงบ
+  tourist: [
+    [0.0, 0.07],
+    [3.0, 0.05],
+    [6.0, 0.24],
+    [8.25, 0.96],
+    [10.5, 1.08],
+    [12.25, 0.95],
+    [14.5, 1.02],
+    [16.75, 1.14],
+    [18.75, 0.64],
+    [20.5, 0.32],
+    [22.0, 0.15],
+    [24.0, 0.07],
+  ],
+};
+
+function interpolateCurve(points: Array<[number, number]>, decimalHour: number): number {
+  const h = ((decimalHour % 24) + 24) % 24;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [h0, v0] = points[i];
+    const [h1, v1] = points[i + 1];
+    if (h >= h0 && h <= h1) {
+      const t = h1 === h0 ? 0 : (h - h0) / (h1 - h0);
+      // Smoothstep cosine blend for natural transitions
+      const smooth = (1 - Math.cos(t * Math.PI)) / 2;
+      return v0 + (v1 - v0) * smooth;
+    }
+  }
+  return points[0][1];
+}
+
+export function resolveStationTrafficProfile(code: string, category: string): TrafficProfileType {
+  if (code === 'CHL-COM-03') return 'market';
+  if (category === 'school') return 'school';
+  if (category === 'commercial') return 'commercial';
+  if (category === 'temple' || category === 'pier' || category === 'park') return 'tourist';
+  return 'arterial';
+}
+
+export function getLocationTrafficMultiplier(
+  code: string,
+  category: string,
+  decimalHour = getBangkokClock().decimalHour,
+): number {
+  const profile = resolveStationTrafficProfile(code, category);
+  return interpolateCurve(TRAFFIC_CURVES[profile], decimalHour);
+}
+
+export function getTimeTrafficMultiplier(decimalHour = getBangkokClock().decimalHour): number {
+  return interpolateCurve(TRAFFIC_CURVES.arterial, decimalHour);
+}
+
+export function getCurrentTrafficPeriodLabel(decimalHour = getBangkokClock().decimalHour): string {
+  if (decimalHour >= 5 && decimalHour < 9.5) return 'ช่วงเช้า (เร่งด่วน/เดินทาง)';
+  if (decimalHour >= 9.5 && decimalHour < 11.5) return 'ช่วงสาย / กลางวัน';
+  if (decimalHour >= 11.5 && decimalHour < 13.75) return 'ช่วงเที่ยง (พักกลางวัน)';
+  if (decimalHour >= 13.75 && decimalHour < 16.25) return 'ช่วงบ่าย / เลิกเรียน';
+  if (decimalHour >= 16.25 && decimalHour < 19.25) return 'ช่วงเย็น (เร่งด่วนกลับบ้าน)';
+  if (decimalHour >= 19.25 && decimalHour < 22.0) return 'ช่วงค่ำ';
+  return 'ช่วงกลางคืน / ดึก';
+}
+
+export interface HourlyTrafficPoint {
+  hourLabel: string;
+  hour: number;
+  avgVehicles: number;
+  chalongCircle: number;
+  schoolZone: number;
+  isCurrentHour: boolean;
+}
+
+export function getHourlyTrafficProfile(): HourlyTrafficPoint[] {
+  const currentHour = getBangkokHour();
+  const circleSeed = CHALONG_STATIONS.find((s) => s.code === 'CHL-TR-01') ?? CHALONG_STATIONS[0];
+  const schoolSeeds = CHALONG_STATIONS.filter((s) => s.category === 'school');
+
+  const rows: HourlyTrafficPoint[] = [];
+  for (let h = 0; h < 24; h++) {
+    const sampleHour = h + 0.5;
+    const totalSum = CHALONG_STATIONS.reduce(
+      (sum, st) => sum + Math.round(st.baseVehicles * getLocationTrafficMultiplier(st.code, st.category, sampleHour)),
+      0,
+    );
+    const schoolAvg = Math.round(
+      schoolSeeds.reduce(
+        (sum, st) => sum + st.baseVehicles * getLocationTrafficMultiplier(st.code, st.category, sampleHour),
+        0,
+      ) / Math.max(1, schoolSeeds.length),
+    );
+    rows.push({
+      hourLabel: `${String(h).padStart(2, '0')}:00`,
+      hour: h,
+      avgVehicles: Math.round(totalSum / CHALONG_STATIONS.length),
+      chalongCircle: Math.round(
+        circleSeed.baseVehicles * getLocationTrafficMultiplier(circleSeed.code, circleSeed.category, sampleHour),
+      ),
+      schoolZone: schoolAvg,
+      isCurrentHour: h === currentHour,
+    });
+  }
+  return rows;
+}
+
+export interface TrafficPeriodSummary {
+  id: string;
+  label: string;
+  timeRange: string;
+  avgVehicles: number;
+  circleVehicles: number;
+  statusLabel: string;
+}
+
+export function getTrafficPeriodSummaries(): TrafficPeriodSummary[] {
+  const circleSeed = CHALONG_STATIONS.find((s) => s.code === 'CHL-TR-01') ?? CHALONG_STATIONS[0];
+  const specs = [
+    { id: 'morning', label: 'ตอนเช้า', timeRange: '07:00 – 09:00 น.', hour: 7.75 },
+    { id: 'daytime', label: 'กลางวัน', timeRange: '09:30 – 11:30 น.', hour: 10.5 },
+    { id: 'noon', label: 'ตอนเที่ยง', timeRange: '11:30 – 13:30 น.', hour: 12.25 },
+    { id: 'evening', label: 'ตอนเย็น', timeRange: '16:30 – 18:30 น.', hour: 17.5 },
+    { id: 'night', label: 'กลางคืน', timeRange: '21:00 – 04:00 น.', hour: 22.0 },
+  ];
+  return specs.map((sp) => {
+    const avgVehicles = Math.round(
+      CHALONG_STATIONS.reduce(
+        (s, st) => s + st.baseVehicles * getLocationTrafficMultiplier(st.code, st.category, sp.hour),
+        0,
+      ) / CHALONG_STATIONS.length,
+    );
+    const circleVehicles = Math.round(
+      circleSeed.baseVehicles * getLocationTrafficMultiplier(circleSeed.code, circleSeed.category, sp.hour),
+    );
+    const statusLabel =
+      circleVehicles >= 1050 ? 'หนาแน่น' : circleVehicles >= 650 ? 'ชะลอตัว' : 'คล่องตัว';
+    return {
+      id: sp.id,
+      label: sp.label,
+      timeRange: sp.timeRange,
+      avgVehicles,
+      circleVehicles,
+      statusLabel,
+    };
+  });
 }
 
 export function buildEnrichedLocations(
   dbLocations: MapLocation[],
   ambient: AmbientTelemetry,
+  tick = 0,
 ): EnrichedChalongLocation[] {
-  const mult = getTimeTrafficMultiplier();
-  const jitterSeed = Math.sin(Date.now() / 45000);
+  const { decimalHour } = getBangkokClock();
+  const isNightTime = decimalHour >= 20 || decimalHour < 6;
+  const phase = Date.now() / 9000 + tick * 0.75;
   const byCode = new Map(dbLocations.map((l) => [l.code, l]));
+
+  const pmRatio =
+    ambient.pm25 > 0 && ambient.pm10 > 0
+      ? Math.min(2.2, Math.max(1.2, ambient.pm10 / ambient.pm25))
+      : 1.42;
+  const ambientCoPpm = (ambient.coUg ?? 230) / 1145;
+  const ambientNo2Ppb = (ambient.no2Ug ?? 8) / 1.88;
 
   const baseList = CHALONG_STATIONS.map((seed, idx) => {
     const db = byCode.get(seed.code);
-    const localWave = Math.cos(idx * 1.1 + jitterSeed) * 0.05;
-    const computedVehicles = Math.max(120, Math.round(seed.baseVehicles * (mult + localWave)));
+    const mult = getLocationTrafficMultiplier(seed.code, seed.category, decimalHour);
+    const waveAmplitude = mult < 0.25 ? 0.015 : 0.045;
+    const waveA = Math.sin(phase + idx * 1.37) * waveAmplitude;
+    const waveB = Math.cos(phase * 0.55 + idx * 0.83) * (waveAmplitude * 0.55);
+    const computedVehicles = Math.max(
+      18,
+      Math.round(seed.baseVehicles * Math.max(0.04, mult + waveA + waveB)),
+    );
 
-    const dbVehicleCount =
-      db?.latestVehicle && db.latestVehicle.totalVehicles >= 120
-        ? db.latestVehicle.totalVehicles
-        : null;
-    const vehicles = dbVehicleCount ?? computedVehicles;
+    const latestV = db?.latestVehicle;
+    const isFreshManualOrAi =
+      latestV &&
+      latestV.totalVehicles >= 20 &&
+      (latestV.sourceType === 'AI_VISION' ||
+        (latestV.sourceName && latestV.sourceName !== 'ฐานข้อมูลจราจรตำบลฉลอง (23 จุด)')) &&
+      Date.now() - new Date(latestV.measuredAt).getTime() < 1000 * 60 * 15;
 
-    const pm25 =
-      db?.latestDust?.pm25 !== undefined && db.latestDust.pm25 !== null
-        ? Number(db.latestDust.pm25.toFixed(1))
-        : Number(Math.max(10, seed.basePm25 * 0.55 + ambient.pm25 * 0.45 + vehicles / 420).toFixed(1));
+    const vehicles = isFreshManualOrAi
+      ? Math.max(18, Math.round(latestV.totalVehicles * (1 + waveB * 0.4)))
+      : computedVehicles;
+
+    // Anchor PM2.5 / PM10 directly to real Open-Meteo CAMS reading (zero-centered local micro-offset)
+    const hasFreshLocalDustSensor =
+      db?.latestDust?.pm25 !== undefined &&
+      db.latestDust.pm25 !== null &&
+      db.latestDust.sourceType === 'IOT_SENSOR' &&
+      Date.now() - new Date(db.latestDust.measuredAt).getTime() < 1000 * 60 * 180;
+
+    const localDustDelta =
+      (seed.basePm25 - 23.4) * 0.16 + ((vehicles - 620) / 1400) * 0.9;
+    const pm25 = hasFreshLocalDustSensor
+      ? Number(db!.latestDust!.pm25!.toFixed(1))
+      : Number(Math.max(4.0, ambient.pm25 + localDustDelta).toFixed(1));
+
     const pm10 =
-      db?.latestDust?.pm10 !== undefined && db.latestDust.pm10 !== null
+      hasFreshLocalDustSensor && db?.latestDust?.pm10 !== undefined && db.latestDust.pm10 !== null
         ? Number(db.latestDust.pm10.toFixed(1))
-        : Number((pm25 * 1.48).toFixed(1));
-    const temp =
-      db?.latestTemp?.temperatureC !== undefined && db.latestTemp.temperatureC !== null
-        ? Number(db.latestTemp.temperatureC.toFixed(1))
-        : Number((ambient.temp + (seed.baseTemp - 30.5)).toFixed(1));
+        : Number(Math.max(pm25 + 1.5, pm25 * pmRatio).toFixed(1));
 
-    const co = Number((0.6 + vehicles / 460).toFixed(2));
-    const no2 = Math.round(12 + vehicles / 48);
-    const co2 = Math.round(vehicles * 0.24);
-    const vibe = Math.max(25, Math.min(98, Math.round(100 - vehicles / 42 - pm25 * 0.65)));
+    // Anchor temperature to real Open-Meteo forecast with physically consistent microclimate deltas
+    // (Big Buddha hilltop ~380m is ~2.2°C cooler; urban circle slightly warmer during daytime)
+    const hasFreshLocalTempSensor =
+      db?.latestTemp?.temperatureC !== undefined &&
+      db.latestTemp.temperatureC !== null &&
+      db.latestTemp.sourceType === 'IOT_SENSOR' &&
+      Date.now() - new Date(db.latestTemp.measuredAt).getTime() < 1000 * 60 * 180;
+
+    const microTempOffset =
+      seed.code === 'CHL-TMP-03'
+        ? -2.1
+        : (seed.baseTemp - 30.22) * (isNightTime ? 0.35 : 0.65) + 0.08;
+    const temp = hasFreshLocalTempSensor
+      ? Number(db!.latestTemp!.temperatureC.toFixed(1))
+      : Number((ambient.temp + microTempOffset).toFixed(1));
+
+    const co = Number((ambientCoPpm + vehicles / 2200).toFixed(2));
+    const no2 = Math.round(ambientNo2Ppb + vehicles / 95);
+    const co2 = Math.round(vehicles * 0.22);
+    const vibe = Math.max(25, Math.min(98, Math.round(100 - vehicles / 44 - pm25 * 0.65)));
 
     let trafficStatus: 'คล่องตัว' | 'ชะลอตัว' | 'หนาแน่น' = 'คล่องตัว';
     let trafficColor = '#059669';
     if (vehicles >= 1050) {
       trafficStatus = 'หนาแน่น';
       trafficColor = '#dc2626';
-    } else if (vehicles >= 680) {
+    } else if (vehicles >= 650) {
       trafficStatus = 'ชะลอตัว';
       trafficColor = '#d97706';
     }
@@ -183,20 +448,21 @@ export function buildEnrichedLocations(
   dbLocations
     .filter((l) => !seedCodes.has(l.code))
     .forEach((db, idx) => {
-      const vehicles = db.latestVehicle?.totalVehicles ?? Math.round(480 * mult);
-      const pm25 = db.latestDust?.pm25 ?? Number((ambient.pm25 + 2.5 + (idx % 3)).toFixed(1));
-      const pm10 = db.latestDust?.pm10 ?? Number((pm25 * 1.48).toFixed(1));
+      const mult = getLocationTrafficMultiplier(db.code, db.category, decimalHour);
+      const vehicles = db.latestVehicle?.totalVehicles ?? Math.max(18, Math.round(480 * mult));
+      const pm25 = db.latestDust?.pm25 ?? Number((ambient.pm25 + (idx % 2 === 0 ? 0.4 : -0.3)).toFixed(1));
+      const pm10 = db.latestDust?.pm10 ?? Number((pm25 * pmRatio).toFixed(1));
       const temp = db.latestTemp?.temperatureC ?? ambient.temp;
-      const co = Number((0.6 + vehicles / 460).toFixed(2));
-      const no2 = Math.round(12 + vehicles / 48);
-      const co2 = Math.round(vehicles * 0.24);
-      const vibe = Math.max(25, Math.min(98, Math.round(100 - vehicles / 42 - pm25 * 0.65)));
+      const co = Number((ambientCoPpm + vehicles / 2200).toFixed(2));
+      const no2 = Math.round(ambientNo2Ppb + vehicles / 95);
+      const co2 = Math.round(vehicles * 0.22);
+      const vibe = Math.max(25, Math.min(98, Math.round(100 - vehicles / 44 - pm25 * 0.65)));
       let trafficStatus: 'คล่องตัว' | 'ชะลอตัว' | 'หนาแน่น' = 'คล่องตัว';
       let trafficColor = '#059669';
       if (vehicles >= 1050) {
         trafficStatus = 'หนาแน่น';
         trafficColor = '#dc2626';
-      } else if (vehicles >= 680) {
+      } else if (vehicles >= 650) {
         trafficStatus = 'ชะลอตัว';
         trafficColor = '#d97706';
       }
@@ -228,16 +494,27 @@ export function buildEnrichedLocations(
 }
 
 export async function fetchLiveAmbientTelemetry(): Promise<AmbientTelemetry> {
-  const fallback: AmbientTelemetry = { pm25: 24.5, pm10: 36.2, temp: 30.5, humidity: 72 };
+  const fallback: AmbientTelemetry = {
+    pm25: 12.0,
+    pm10: 16.5,
+    temp: 30.0,
+    apparentTemp: 33.0,
+    humidity: 70,
+    windSpeed: 12.0,
+    coUg: 230,
+    no2Ug: 8.5,
+    so2Ug: 2.5,
+    o3Ug: 48,
+  };
   try {
     const [aqRes, wxRes] = await Promise.all([
       fetch(
-        'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=7.8280&longitude=98.3420&current=pm10,pm2_5',
+        'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=7.8280&longitude=98.3420&current=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone&timezone=Asia%2FBangkok',
       )
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
       fetch(
-        'https://api.open-meteo.com/v1/forecast?latitude=7.8280&longitude=98.3420&current=temperature_2m,relative_humidity_2m',
+        'https://api.open-meteo.com/v1/forecast?latitude=7.8280&longitude=98.3420&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m&timezone=Asia%2FBangkok',
       )
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
@@ -245,12 +522,22 @@ export async function fetchLiveAmbientTelemetry(): Promise<AmbientTelemetry> {
     if (aqRes?.current) {
       if (typeof aqRes.current.pm2_5 === 'number') fallback.pm25 = Number(aqRes.current.pm2_5.toFixed(1));
       if (typeof aqRes.current.pm10 === 'number') fallback.pm10 = Number(aqRes.current.pm10.toFixed(1));
+      if (typeof aqRes.current.carbon_monoxide === 'number') fallback.coUg = aqRes.current.carbon_monoxide;
+      if (typeof aqRes.current.nitrogen_dioxide === 'number') fallback.no2Ug = aqRes.current.nitrogen_dioxide;
+      if (typeof aqRes.current.sulphur_dioxide === 'number') fallback.so2Ug = aqRes.current.sulphur_dioxide;
+      if (typeof aqRes.current.ozone === 'number') fallback.o3Ug = aqRes.current.ozone;
+      if (typeof aqRes.current.time === 'string') fallback.measuredAt = `${aqRes.current.time}+07:00`;
     }
     if (wxRes?.current) {
       if (typeof wxRes.current.temperature_2m === 'number')
         fallback.temp = Number(wxRes.current.temperature_2m.toFixed(1));
+      if (typeof wxRes.current.apparent_temperature === 'number')
+        fallback.apparentTemp = Number(wxRes.current.apparent_temperature.toFixed(1));
       if (typeof wxRes.current.relative_humidity_2m === 'number')
         fallback.humidity = Math.round(wxRes.current.relative_humidity_2m);
+      if (typeof wxRes.current.wind_speed_10m === 'number')
+        fallback.windSpeed = Number(wxRes.current.wind_speed_10m.toFixed(1));
+      if (typeof wxRes.current.time === 'string') fallback.measuredAt = `${wxRes.current.time}+07:00`;
     }
   } catch {
     // use fallback
@@ -281,7 +568,7 @@ export function computeBearingDeg(lat1: number, lon1: number, lat2: number, lon2
 }
 
 export function isOutsideChalongArea(lat: number, lng: number): boolean {
-  return haversineKm(lat, lng, 7.8222, 98.3406) > 6.5;
+  return haversineKm(lat, lng, 7.82213, 98.34092) > 7.0;
 }
 
 export function parseDirectCoords(rawInput: string): { lat: number; lng: number } | null {

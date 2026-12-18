@@ -21,6 +21,18 @@ console.error = (...args: unknown[]) => {
   }
 };
 
+// Capture early PWA install prompt before React mounts
+declare global {
+  interface Window {
+    __psgmDeferredPrompt?: Event | null;
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.__psgmDeferredPrompt = e;
+});
+
 registerSW({ immediate: true });
 
 createRoot(document.getElementById('root')!).render(<App />);

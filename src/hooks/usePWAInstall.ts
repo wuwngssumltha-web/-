@@ -6,9 +6,15 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+    if (typeof window !== 'undefined' && window.__psgmDeferredPrompt) {
+      return window.__psgmDeferredPrompt as BeforeInstallPromptEvent;
+    }
+    return null;
+  });
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
 
   useEffect(() => {
     const isStandalone =
@@ -18,15 +24,22 @@ export function usePWAInstall() {
 
     const userAgent = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(userAgent));
+    setIsInAppBrowser(/fban|fbav|instagram|line\/|micromessenger/.test(userAgent));
+
+    if (window.__psgmDeferredPrompt) {
+      setDeferredPrompt(window.__psgmDeferredPrompt as BeforeInstallPromptEvent);
+    }
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
+      window.__psgmDeferredPrompt = e;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
+      window.__psgmDeferredPrompt = null;
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -39,12 +52,15 @@ export function usePWAInstall() {
   }, []);
 
   const install = async () => {
-    if (!deferredPrompt) return false;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
+    const promptEvt =
+      deferredPrompt ?? (window.__psgmDeferredPrompt as BeforeInstallPromptEvent | null);
+    if (!promptEvt) return false;
+    await promptEvt.prompt();
+    const { outcome } = await promptEvt.userChoice;
     if (outcome === 'accepted') {
       setIsInstalled(true);
       setDeferredPrompt(null);
+      window.__psgmDeferredPrompt = null;
       return true;
     }
     return false;
@@ -54,6 +70,7 @@ export function usePWAInstall() {
     isInstallable: !!deferredPrompt,
     isInstalled,
     isIOS,
+    isInAppBrowser,
     install,
   };
 }

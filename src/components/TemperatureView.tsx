@@ -11,7 +11,13 @@ import {
 } from 'recharts';
 import { authFetch } from '../lib/firebase.ts';
 import { formatThaiDateTime, getSourceTypeLabel } from '../lib/formatters.ts';
+import type { AmbientTelemetry, EnrichedChalongLocation } from '../lib/chalong-live.ts';
 import type { MapLocation, SyncStatus, TemperatureMeasurement } from '../types.ts';
+
+interface TemperatureViewProps {
+  liveLocations?: EnrichedChalongLocation[];
+  ambient?: AmbientTelemetry;
+}
 
 interface TempArea {
   location: MapLocation;
@@ -27,7 +33,10 @@ interface TempHistoryPoint {
   humidity: number | null;
 }
 
-export const TemperatureView: React.FC = () => {
+export const TemperatureView: React.FC<TemperatureViewProps> = ({
+  liveLocations = [],
+  ambient,
+}) => {
   const [areas, setAreas] = useState<TempArea[]>([]);
   const [history, setHistory] = useState<TempHistoryPoint[]>([]);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
@@ -55,6 +64,11 @@ export const TemperatureView: React.FC = () => {
   }, []);
 
   const primary = areas.find((a) => a.latest !== null)?.latest ?? null;
+  const currentTemp = ambient?.temp ?? primary?.temperatureC ?? null;
+  const currentApparent = ambient?.apparentTemp ?? primary?.apparentTempC ?? null;
+  const currentHumidity = ambient?.humidity ?? primary?.humidityPct ?? null;
+  const currentWind = ambient?.windSpeed ?? primary?.windSpeedKmh ?? null;
+  const liveByCode = new Map(liveLocations.map((l) => [l.code, l]));
 
   return (
     <div className="space-y-6">
@@ -66,7 +80,7 @@ export const TemperatureView: React.FC = () => {
           ระบบติดตามอุณหภูมิและสภาพอากาศพื้นที่ตำบลฉลอง
         </h2>
         <p className="mt-1 text-xs text-slate-500">
-          ตรวจวัดล่าสุด: {formatThaiDateTime(primary?.measuredAt ?? syncStatus?.lastSyncedAt)}
+          ตรวจวัดล่าสุด: {formatThaiDateTime(ambient?.measuredAt ?? primary?.measuredAt ?? syncStatus?.lastSyncedAt)}
         </p>
       </div>
 
@@ -84,10 +98,10 @@ export const TemperatureView: React.FC = () => {
             <Thermometer className="h-4 w-4 text-[#0B3B24]" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
-            {primary ? `${primary.temperatureC.toFixed(1)} °C` : 'ไม่มีข้อมูล'}
+            {currentTemp !== null ? `${currentTemp.toFixed(1)} °C` : 'ไม่มีข้อมูล'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            รู้สึกจริง {primary?.apparentTempC?.toFixed(1) ?? '—'} °C
+            รู้สึกจริง {currentApparent !== null ? currentApparent.toFixed(1) : '—'} °C
           </p>
         </div>
 
@@ -108,8 +122,8 @@ export const TemperatureView: React.FC = () => {
             <Droplets className="h-4 w-4 text-sky-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
-            {primary?.humidityPct !== null && primary?.humidityPct !== undefined
-              ? `${primary.humidityPct}%`
+            {currentHumidity !== null && currentHumidity !== undefined
+              ? `${currentHumidity}%`
               : '—'}
           </p>
           <p className="mt-1 text-xs text-slate-500">พื้นที่ชายฝั่งอ่าวฉลอง</p>
@@ -121,12 +135,12 @@ export const TemperatureView: React.FC = () => {
             <Wind className="h-4 w-4 text-emerald-700" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
-            {primary?.windSpeedKmh !== null && primary?.windSpeedKmh !== undefined
-              ? `${primary.windSpeedKmh} กม./ชม.`
+            {currentWind !== null && currentWind !== undefined
+              ? `${currentWind} กม./ชม.`
               : '—'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {getSourceTypeLabel(primary?.sourceType)}
+            {getSourceTypeLabel(primary?.sourceType ?? 'LIVE_API')}
           </p>
         </div>
       </div>
@@ -164,29 +178,33 @@ export const TemperatureView: React.FC = () => {
           อุณหภูมิแยกตามพื้นที่ตรวจวัดในตำบลฉลอง
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {areas.map(({ location, latest }) => (
-            <div key={location.id} className="rounded-xl border border-slate-200 p-4 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs text-slate-500">{location.code}</p>
-                  <h4 className="text-sm font-bold text-slate-900">{location.nameTh}</h4>
+          {areas.map(({ location, latest }) => {
+            const livePoint = liveByCode.get(location.code);
+            const displayAreaTemp = livePoint?.temp ?? latest?.temperatureC ?? null;
+            return (
+              <div key={location.id} className="rounded-xl border border-slate-200 p-4 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs text-slate-500">{location.code}</p>
+                    <h4 className="text-sm font-bold text-slate-900">{location.nameTh}</h4>
+                  </div>
+                  <span className="text-xl font-bold text-[#0B3B24] tabular-nums">
+                    {displayAreaTemp !== null ? `${displayAreaTemp.toFixed(1)}°C` : 'ไม่มีข้อมูล'}
+                  </span>
                 </div>
-                <span className="text-xl font-bold text-[#0B3B24] tabular-nums">
-                  {latest ? `${latest.temperatureC.toFixed(1)}°C` : 'ไม่มีข้อมูล'}
-                </span>
+                <p className="text-xs text-slate-500">
+                  {latest
+                    ? `ต่ำสุดวันนี้ ${latest.tempMinC?.toFixed(1) ?? '—'}°C · สูงสุดวันนี้ ${latest.tempMaxC?.toFixed(1) ?? '—'}°C`
+                    : 'อ้างอิงสภาพอากาศพื้นที่ตำบลฉลอง'}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  {latest
+                    ? `${latest.sourceName} · ${formatThaiDateTime(ambient?.measuredAt ?? latest.measuredAt)}`
+                    : location.dataSourceName}
+                </p>
               </div>
-              <p className="text-xs text-slate-500">
-                {latest
-                  ? `ต่ำสุด ${latest.tempMinC?.toFixed(1) ?? '—'}°C · สูงสุด ${latest.tempMaxC?.toFixed(1) ?? '—'}°C`
-                  : 'ยังไม่มีเซนเซอร์เชื่อมต่อในจุดนี้'}
-              </p>
-              <p className="text-[11px] text-slate-400">
-                {latest
-                  ? `${latest.sourceName} · ${formatThaiDateTime(latest.measuredAt)}`
-                  : location.dataSourceName}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

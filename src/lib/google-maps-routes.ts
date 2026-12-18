@@ -142,19 +142,26 @@ export function formatMetersLabel(meters: number): string {
 export function pickTightLocalChalongVia(origin: OriginPoint, dest: EnrichedChalongLocation) {
   const midLat = (origin.lat + dest.lat) / 2;
   const midLng = (origin.lng + dest.lng) / 2;
-  const dTanuthep = haversineKm(midLat, midLng, 7.8355, 98.3445);
-  const dTaiad = haversineKm(midLat, midLng, 7.8458, 98.3445);
-  const dYodsane = haversineKm(midLat, midLng, 7.8323, 98.337);
-  if (dTanuthep <= dTaiad && dTanuthep <= dYodsane && dTanuthep < 3.5) {
-    return { name: 'ซอยธนูเทพ (ทางลัดชุมชน)', lat: 7.8355, lng: 98.3445 };
-  }
-  if (dTaiad <= dYodsane && dTaiad < 3.5) {
-    return { name: 'ซอยตาเอียด (ทางลัดเชื่อมเจ้าฟ้า)', lat: 7.8458, lng: 98.3445 };
-  }
-  if (dYodsane < 3.5) {
-    return { name: 'ซอยยอดเสน่ห์ (ทางลัดเลี่ยงเจ้าฟ้า)', lat: 7.8323, lng: 98.337 };
-  }
-  return null;
+  const tripDist = haversineKm(origin.lat, origin.lng, dest.lat, dest.lng);
+  if (tripDist < 0.7) return null;
+
+  const candidates = [
+    { name: 'ซอยธนูเทพ (ทางลัดชุมชน)', lat: 7.83211, lng: 98.34374 },
+    { name: 'ซอยตาเอียด (ทางลัดเชื่อมเจ้าฟ้า)', lat: 7.85296, lng: 98.34646 },
+    { name: 'ซอยยอดเสน่ห์ (ทางลัดเลี่ยงเจ้าฟ้า)', lat: 7.8323, lng: 98.337 },
+  ].filter(
+    (c) =>
+      haversineKm(origin.lat, origin.lng, c.lat, c.lng) > 0.35 &&
+      haversineKm(dest.lat, dest.lng, c.lat, c.lng) > 0.35 &&
+      haversineKm(midLat, midLng, c.lat, c.lng) < 3.5,
+  );
+
+  if (candidates.length === 0) return null;
+  candidates.sort(
+    (a, b) =>
+      haversineKm(midLat, midLng, a.lat, a.lng) - haversineKm(midLat, midLng, b.lat, b.lng),
+  );
+  return candidates[0];
 }
 
 export const GOOGLE_MAP_TYPES: Array<{ id: 'roadmap' | 'hybrid' | 'terrain'; name: string }> = [

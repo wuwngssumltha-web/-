@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   BarChart3,
+  Car,
+  CloudFog,
   Globe,
   Info,
   Leaf,
@@ -9,14 +11,18 @@ import {
   Map as MapIcon,
   RefreshCw,
   Smartphone,
+  Thermometer,
   X,
 } from 'lucide-react';
+import { AirQualityView } from './components/AirQualityView.tsx';
 import { AuthView } from './components/AuthView.tsx';
 import { LiveClock } from './components/LiveClock.tsx';
-import { OfflineIndicator } from './components/PWAInstallButton.tsx';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { SmartMapView } from './components/SmartMapView.tsx';
+import { SmartTrafficView } from './components/SmartTrafficView.tsx';
 import { StatisticsView } from './components/StatisticsView.tsx';
+import { TemperatureView } from './components/TemperatureView.tsx';
 import {
   buildEnrichedLocations,
   fetchLiveAmbientTelemetry,
@@ -39,10 +45,12 @@ export default function App() {
 
   const [dbLocations, setDbLocations] = useState<MapLocation[]>([]);
   const [ambient, setAmbient] = useState<AmbientTelemetry>({
-    pm25: 24.5,
-    pm10: 36.2,
-    temp: 30.5,
-    humidity: 72,
+    pm25: 12.0,
+    pm10: 16.5,
+    temp: 30.0,
+    apparentTemp: 33.0,
+    humidity: 70,
+    windSpeed: 12.0,
   });
   const [clockTick, setClockTick] = useState(0);
 
@@ -74,6 +82,19 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       try {
+        const storedToken = getMemorySessionToken();
+        if (storedToken) {
+          const res = await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${storedToken}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setUser(data.user);
+            return;
+          }
+          setMemorySessionToken(null);
+        }
+
         if (fbUser) {
           const token = await fbUser.getIdToken();
           const res = await fetch('/api/auth/me', {
@@ -82,8 +103,10 @@ export default function App() {
           if (res.ok) {
             const data = await res.json();
             setUser(data.user);
+          } else {
+            setUser(null);
           }
-        } else if (!getMemorySessionToken()) {
+        } else {
           setUser(null);
         }
       } catch (err) {
@@ -130,16 +153,21 @@ export default function App() {
   useEffect(() => {
     if (user) {
       void refreshAllLiveTelemetry(false);
-      const timer = window.setInterval(() => {
+      const apiTimer = window.setInterval(() => {
         void loadStationsAndAmbient();
       }, 60000);
-      return () => window.clearInterval(timer);
+      const liveFlowTimer = window.setInterval(() => {
+        setClockTick((c) => c + 1);
+      }, 8000);
+      return () => {
+        window.clearInterval(apiTimer);
+        window.clearInterval(liveFlowTimer);
+      };
     }
   }, [user, refreshAllLiveTelemetry, loadStationsAndAmbient]);
 
   const enrichedLocations = useMemo(() => {
-    void clockTick;
-    return buildEnrichedLocations(dbLocations, ambient);
+    return buildEnrichedLocations(dbLocations, ambient, clockTick);
   }, [dbLocations, ambient, clockTick]);
 
   const handleLogout = async () => {
@@ -214,15 +242,14 @@ export default function App() {
           </span>
         </div>
       )}
-      {/* TOP DARK GREEN HEADER (#07281e) MATCHING REFERENCE SCREENSHOT */}
+      {/* TOP DARK GREEN HEADER (#07281e) */}
       <header className="bg-[#07281e] text-white px-3 py-2 flex items-center justify-between gap-2 shadow-md z-30 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-sky-100 to-emerald-100 p-0.5 shrink-0 flex items-center justify-center border border-emerald-300/40 overflow-hidden">
+          <div className="w-9 h-9 rounded-xl bg-[#07281e] shrink-0 flex items-center justify-center border border-emerald-300/40 overflow-hidden shadow-sm">
             <img
-              src="/src/assets/images/app_brand_emblem_1797396768169.jpg"
+              src="/assets/aistudio/1c95b230-5acf-45a7-b7a3-4177cef2ec7d_add87bd9.png"
               alt="Phuket Smart Green Map"
-              referrerPolicy="no-referrer"
-              className="w-full h-full rounded-[10px] object-cover"
+              className="w-full h-full object-cover"
             />
           </div>
           <div className="min-w-0">
@@ -230,7 +257,7 @@ export default function App() {
               Phuket Smart Green Map
             </h1>
             <div className="flex items-center gap-1.5 text-[11px] truncate">
-              <span className="text-emerald-200 font-medium truncate max-w-[130px] sm:max-w-[200px]">
+              <span className="text-emerald-200 font-medium truncate max-w-[110px] sm:max-w-[200px]">
                 {user.displayName}
               </span>
               <span className="text-emerald-500">•</span>
@@ -240,6 +267,7 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <PWAInstallButton variant="header" />
           <button
             type="button"
             onClick={() => setShowGmapsModal(true)}
@@ -282,11 +310,22 @@ export default function App() {
         </main>
       ) : (
         <main className="flex-1 w-full overflow-y-auto bg-slate-50 p-3 sm:p-5">
+          {activeTab === 'traffic' && <SmartTrafficView liveLocations={enrichedLocations} />}
+
+          {activeTab === 'air' && (
+            <AirQualityView liveLocations={enrichedLocations} ambient={ambient} />
+          )}
+
+          {activeTab === 'temperature' && (
+            <TemperatureView liveLocations={enrichedLocations} ambient={ambient} />
+          )}
+
           {activeTab === 'statistics' && (
             <StatisticsView
               liveLocations={enrichedLocations}
               ambient={ambient}
               onRefreshTelemetry={() => refreshAllLiveTelemetry(true)}
+              onNavigateTab={(tab) => setActiveTab(tab)}
               onSelectLocationOnMap={(locId) => {
                 setFocusLocationId(locId);
                 setActiveTab('map');
@@ -305,22 +344,30 @@ export default function App() {
         </main>
       )}
 
-      {/* BOTTOM NAVIGATION BAR (MOBILE & DESKTOP, MATCHING REFERENCE APP) */}
+      {/* BOTTOM NAVIGATION BAR (MOBILE & DESKTOP) */}
       <nav
         aria-label="เมนูนำทางหลัก"
-        className="bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around z-30 shrink-0 pb-safe"
+        className="bg-white border-t border-slate-200 px-1 sm:px-2 py-1.5 flex items-center justify-around z-30 shrink-0 pb-safe"
       >
         {[
-          { id: 'map' as NavTab, label: 'แผนที่ & นำทาง', icon: MapIcon, active: activeTab === 'map' },
+          { id: 'map' as NavTab, label: 'แผนที่', icon: MapIcon, active: activeTab === 'map' },
+          { id: 'traffic' as NavTab, label: 'การจราจร', icon: Car, active: activeTab === 'traffic' },
+          { id: 'air' as NavTab, label: 'ฝุ่น & ก๊าซ', icon: CloudFog, active: activeTab === 'air' },
+          {
+            id: 'temperature' as NavTab,
+            label: 'อุณหภูมิ',
+            icon: Thermometer,
+            active: activeTab === 'temperature',
+          },
           {
             id: 'statistics' as NavTab,
-            label: 'สถิติ & ก๊าซมลพิษ',
+            label: 'สถิติ',
             icon: BarChart3,
             active: activeTab === 'statistics',
           },
           {
             id: 'profile' as NavTab,
-            label: 'ติดตั้งแอป & บัญชี',
+            label: 'ติดตั้ง/บัญชี',
             icon: Smartphone,
             active: activeTab === 'profile',
           },
@@ -331,14 +378,14 @@ export default function App() {
               key={tab.id}
               type="button"
               onClick={() => navigateTo(tab.id)}
-              className={`flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] transition ${
+              className={`flex-1 min-w-0 py-1 px-0.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] sm:text-[11px] transition ${
                 tab.active
                   ? 'text-emerald-600 font-bold'
                   : 'text-slate-500 font-medium hover:text-slate-800'
               }`}
             >
-              <Icon className="h-5 w-5" />
-              <span className="truncate">{tab.label}</span>
+              <Icon className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
+              <span className="truncate max-w-full">{tab.label}</span>
             </button>
           );
         })}
@@ -375,7 +422,7 @@ export default function App() {
             </div>
             <div className="flex items-center justify-between gap-2 pt-1">
               <a
-                href="https://www.google.com/maps/search/?api=1&query=7.8222,98.3406"
+                href="https://www.google.com/maps/search/?api=1&query=7.82213,98.34092"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center"

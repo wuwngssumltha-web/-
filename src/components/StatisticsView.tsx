@@ -36,12 +36,13 @@ import {
 } from '../lib/chalong-live.ts';
 import { authFetch } from '../lib/firebase.ts';
 import { formatThaiDateTime, getSourceTypeLabel } from '../lib/formatters.ts';
-import type { MapLocation, MeasurementHistoryRecord } from '../types.ts';
+import type { MapLocation, MeasurementHistoryRecord, NavTab } from '../types.ts';
 
 interface StatisticsViewProps {
   liveLocations: EnrichedChalongLocation[];
   ambient: AmbientTelemetry;
   onRefreshTelemetry?: () => Promise<void>;
+  onNavigateTab?: (tab: NavTab) => void;
   onSelectLocationOnMap?: (locId: string) => void;
   onNotify?: (msg: string) => void;
 }
@@ -116,6 +117,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
   liveLocations,
   ambient,
   onRefreshTelemetry,
+  onNavigateTab,
   onSelectLocationOnMap,
   onNotify,
 }) => {
@@ -330,9 +332,13 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
         </button>
       </div>
 
-      {/* KPI Summary Cards */}
+      {/* KPI Summary Cards (clickable to open dedicated Traffic / Dust & Gas / Temperature views) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
-        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('traffic')}
+          className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100 hover:border-amber-300 text-left transition"
+        >
           <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
             <span>การจราจรเฉลี่ยฉลอง</span>
             <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
@@ -349,9 +355,13 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
                 ? 'การจราจรปานกลาง-ชะลอตัว'
                 : 'การจราจรคล่องตัว'}
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('air')}
+          className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100 hover:border-sky-300 text-left transition"
+        >
           <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
             <span>
               ฝุ่น PM<sub>2.5</sub> / PM<sub>10</sub>
@@ -367,9 +377,13 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
           <div className="text-[11px] font-medium text-sky-600 mt-0.5">
             PM<sub>10</sub>: {kpi.avgPm10} µg/m³
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('air')}
+          className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100 hover:border-rose-300 text-left transition"
+        >
           <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
             <span>ก๊าซมลพิษเฉลี่ย</span>
             <span className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
@@ -383,9 +397,13 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
           <div className="text-[11px] font-medium text-rose-600 mt-0.5">
             NO<sub>2</sub>: {kpi.avgNo2} ppb • CO<sub>2</sub>: {kpi.totalCo2.toLocaleString()} kg/h
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('temperature')}
+          className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100 hover:border-emerald-300 text-left transition"
+        >
           <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
             <span>อุณหภูมิ & ความชื้น</span>
             <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
@@ -396,7 +414,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
           <div className="text-[11px] font-medium text-emerald-600 mt-0.5">
             ความชื้นสัมพัทธ์ {ambient.humidity} %
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Live 8-Point Traffic & Pollution Comparison Charts */}

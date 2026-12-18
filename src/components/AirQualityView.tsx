@@ -17,7 +17,13 @@ import {
   getPm25StatusMeta,
   getSourceTypeLabel,
 } from '../lib/formatters.ts';
+import type { AmbientTelemetry, EnrichedChalongLocation } from '../lib/chalong-live.ts';
 import type { AirQualityStation, SyncStatus } from '../types.ts';
+
+interface AirQualityViewProps {
+  liveLocations?: EnrichedChalongLocation[];
+  ambient?: AmbientTelemetry;
+}
 
 interface AirHistoryPoint {
   date: string;
@@ -80,7 +86,7 @@ const GAS_INFO: Array<{
   },
 ];
 
-export const AirQualityView: React.FC = () => {
+export const AirQualityView: React.FC<AirQualityViewProps> = ({ liveLocations = [], ambient }) => {
   const [stations, setStations] = useState<AirQualityStation[]>([]);
   const [history, setHistory] = useState<AirHistoryPoint[]>([]);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
@@ -154,7 +160,25 @@ export const AirQualityView: React.FC = () => {
 
   const primaryStation = stations[0] ?? null;
   const primaryDust = primaryStation?.latestDust ?? null;
-  const pm25Meta = getPm25StatusMeta(primaryDust?.pm25 ?? null);
+  const hasIotDust =
+    primaryDust?.sourceType === 'IOT_SENSOR' &&
+    Date.now() - new Date(primaryDust.measuredAt).getTime() < 1000 * 60 * 180;
+  const displayPm25 = hasIotDust
+    ? primaryDust?.pm25 ?? null
+    : (ambient?.pm25 ?? primaryDust?.pm25 ?? null);
+  const displayPm10 = hasIotDust
+    ? primaryDust?.pm10 ?? null
+    : (ambient?.pm10 ?? primaryDust?.pm10 ?? null);
+  const pm25Meta = getPm25StatusMeta(displayPm25);
+  const chalongPmRange = liveLocations.length
+    ? {
+        min25: Math.min(...liveLocations.map((l) => l.pm25)).toFixed(1),
+        max25: Math.max(...liveLocations.map((l) => l.pm25)).toFixed(1),
+        avg25: (liveLocations.reduce((s, l) => s + l.pm25, 0) / liveLocations.length).toFixed(1),
+        min10: Math.min(...liveLocations.map((l) => l.pm10)).toFixed(1),
+        max10: Math.max(...liveLocations.map((l) => l.pm10)).toFixed(1),
+      }
+    : null;
 
   return (
     <div className="space-y-6">
@@ -272,12 +296,17 @@ export const AirQualityView: React.FC = () => {
                 <p className="text-xs font-medium text-slate-500">ฝุ่นละอองขนาดไม่เกิน 2.5 ไมครอน</p>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="text-3xl font-bold text-slate-900 tabular-nums">
-                    {primaryDust?.pm25 !== null && primaryDust?.pm25 !== undefined
-                      ? primaryDust.pm25.toFixed(1)
+                    {displayPm25 !== null && displayPm25 !== undefined
+                      ? displayPm25.toFixed(1)
                       : '—'}
                   </span>
                   <span className="text-sm text-slate-500">µg/m³</span>
                 </div>
+                {chalongPmRange && (
+                  <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    เฉลี่ย 23 จุด: {chalongPmRange.avg25} · ช่วง {chalongPmRange.min25}–{chalongPmRange.max25} µg/m³
+                  </p>
+                )}
               </div>
               <div className="h-10 w-10 rounded-xl bg-emerald-50 flex items-center justify-center text-[#0B3B24]">
                 <CloudFog className="h-5 w-5" />
@@ -286,9 +315,11 @@ export const AirQualityView: React.FC = () => {
             <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
               <span className={`font-semibold inline-flex items-center gap-1.5 ${pm25Meta.textClass}`}>
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: pm25Meta.color }} />
-                {primaryDust?.aqiCategory ?? pm25Meta.label}
+                {pm25Meta.label}
               </span>
-              <span className="text-slate-500">{getSourceTypeLabel(primaryDust?.sourceType)}</span>
+              <span className="text-slate-500">
+                {getSourceTypeLabel(hasIotDust ? primaryDust?.sourceType : 'LIVE_API')}
+              </span>
             </div>
           </div>
 
@@ -298,12 +329,17 @@ export const AirQualityView: React.FC = () => {
                 <p className="text-xs font-medium text-slate-500">ฝุ่นละอองขนาดไม่เกิน 10 ไมครอน</p>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="text-3xl font-bold text-slate-900 tabular-nums">
-                    {primaryDust?.pm10 !== null && primaryDust?.pm10 !== undefined
-                      ? primaryDust.pm10.toFixed(1)
+                    {displayPm10 !== null && displayPm10 !== undefined
+                      ? displayPm10.toFixed(1)
                       : '—'}
                   </span>
                   <span className="text-sm text-slate-500">µg/m³</span>
                 </div>
+                {chalongPmRange && (
+                  <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    ช่วงพื้นที่ ต.ฉลอง {chalongPmRange.min10}–{chalongPmRange.max10} µg/m³
+                  </p>
+                )}
               </div>
               <div className="h-10 w-10 rounded-xl bg-emerald-50 flex items-center justify-center text-[#0B3B24]">
                 <Wind className="h-5 w-5" />
@@ -366,6 +402,9 @@ export const AirQualityView: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {GAS_INFO.map((gas) => {
             const reading = primaryStation?.latestGases?.[gas.key] ?? null;
+            const avgLiveCo2 = liveLocations.length
+              ? Math.round(liveLocations.reduce((s, l) => s + l.co2, 0))
+              : null;
             return (
               <div key={gas.key} className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between">
                 <div>
@@ -378,6 +417,13 @@ export const AirQualityView: React.FC = () => {
                           {reading.value.toFixed(1)}
                         </span>
                         <span className="text-xs text-slate-500">{reading.unit}</span>
+                      </>
+                    ) : gas.key === 'CO2' && avgLiveCo2 !== null ? (
+                      <>
+                        <span className="text-2xl font-bold text-slate-900 tabular-nums">
+                          {avgLiveCo2.toLocaleString()}
+                        </span>
+                        <span className="text-xs text-slate-500">kg/h (ประมาณการ)</span>
                       </>
                     ) : (
                       <span className="text-sm font-semibold text-slate-500">
@@ -392,6 +438,11 @@ export const AirQualityView: React.FC = () => {
                       <p className="font-semibold text-slate-700">สถานะ: {reading.statusLevel}</p>
                       <p>{getSourceTypeLabel(reading.sourceType)}</p>
                       <p>{formatThaiDateTime(reading.measuredAt)}</p>
+                    </>
+                  ) : gas.key === 'CO2' && avgLiveCo2 !== null ? (
+                    <>
+                      <p className="font-semibold text-emerald-700">คำนวณจากปริมาณจราจรพื้นที่</p>
+                      <p>หรือกดบันทึกจากเซนเซอร์ IoT (ppm) ด้านบน</p>
                     </>
                   ) : (
                     <p>ไม่มีข้อมูลจาก API (ต้องเชื่อมต่อเซนเซอร์ IoT)</p>

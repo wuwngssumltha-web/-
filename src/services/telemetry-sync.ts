@@ -1,4 +1,4 @@
-import { asc, desc, eq, gte, inArray } from 'drizzle-orm';
+import { asc, desc, eq, gt, gte, inArray } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   airQualityStations,
@@ -11,6 +11,26 @@ import {
   vehicleCounts,
 } from '../db/schema.ts';
 import { CHALONG_CENTER, CHALONG_STATIONS } from '../lib/chalong-stations.ts';
+
+function getBangkokDateIso(date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+function parseBangkokIso(timeStr?: string | null): Date {
+  if (!timeStr) return new Date();
+  const trimmed = String(timeStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    const parsed = new Date(`${trimmed}+07:00`);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  const fallback = new Date(trimmed);
+  return Number.isNaN(fallback.getTime()) ? new Date() : fallback;
+}
 
 interface OpenMeteoWeatherResponse {
   current?: {
@@ -255,7 +275,7 @@ export async function syncChalongEnvironmentalTelemetry(force = false): Promise<
   await ensureStationsInitialized();
 
   const now = Date.now();
-  if (!force && now - lastSyncMs < 1000 * 60 * 10 && cachedSyncStatus.synced) {
+  if (!force && now - lastSyncMs < 1000 * 60 * 3 && cachedSyncStatus.synced) {
     return cachedSyncStatus;
   }
   if (syncPromise) return syncPromise;
@@ -295,7 +315,16 @@ export async function syncChalongEnvironmentalTelemetry(force = false): Promise<
         throw new Error('ไม่พบข้อมูลพิกัดสถานีตำบลฉลอง');
       }
 
-      const todayIso = new Date().toISOString().slice(0, 10);
+      // Purge erroneous future-dated rows caused by prior UTC parsing of Bangkok local timestamps
+      const futureCutoff = new Date(Date.now() + 20 * 60 * 1000);
+      await Promise.all([
+        db.delete(dustMeasurements).where(gt(dustMeasurements.measuredAt, futureCutoff)),
+        db.delete(gasMeasurements).where(gt(gasMeasurements.measuredAt, futureCutoff)),
+        db.delete(temperatureMeasurements).where(gt(temperatureMeasurements.measuredAt, futureCutoff)),
+        db.delete(measurementHistory).where(gt(measurementHistory.measuredAt, futureCutoff)),
+      ]);
+
+      const todayIso = getBangkokDateIso();
       const dailyMaxMap = new Map<string, number>();
       const dailyMinMap = new Map<string, number>();
       if (weatherData.daily) {
@@ -315,7 +344,7 @@ export async function syncChalongEnvironmentalTelemetry(force = false): Promise<
         .limit(300);
 
       const existingDayKeys = new Set(
-        existingHistory.map((h) => h.measuredAt.toISOString().slice(0, 10)),
+        existingHistory.map((h) => getBangkokDateIso(h.measuredAt)),
       );
 
       // Compute daily midday averages from real Open-Meteo hourly arrays for missing days
@@ -512,9 +541,7 @@ export async function syncChalongEnvironmentalTelemetry(force = false): Promise<
       }
 
       // Insert fresh current snapshot for each connected location using real current Open-Meteo telemetry
-      const currentMeasuredAt = weatherData.current?.time
-        ? new Date(weatherData.current.time)
-        : new Date();
+      const currentMeasuredAt = parseBangkokIso(weatherData.current?.time);
       const todayMin = dailyMinMap.get(todayIso) ?? null;
       const todayMax = dailyMaxMap.get(todayIso) ?? null;
 
@@ -551,7 +578,7 @@ export async function syncChalongEnvironmentalTelemetry(force = false): Promise<
       }
 
       if (airData.current) {
-        const airMeasuredAt = airData.current.time ? new Date(airData.current.time) : new Date();
+        const airMeasuredAt = parseBangkokIso(airData.current.time);
         const pm25 = airData.current.pm2_5;
         const pm10 = airData.current.pm10;
         const aqiCat = pm25 !== null ? classifyPm25Category(pm25) : 'ไม่มีข้อมูล';

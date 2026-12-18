@@ -56,12 +56,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <div className="max-w-2xl mx-auto space-y-4 pb-6">
       {/* PWA Hero Install Card */}
       <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 text-center space-y-3">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-b from-sky-100 to-emerald-100 border border-emerald-200 p-2 shadow flex items-center justify-center">
+        <div className="w-20 h-20 mx-auto rounded-2xl bg-[#07281e] border border-emerald-200 p-0.5 shadow-md flex items-center justify-center overflow-hidden">
           <img
-            src="/src/assets/images/app_brand_emblem_1797396768169.jpg"
+            src="/assets/aistudio/1c95b230-5acf-45a7-b7a3-4177cef2ec7d_add87bd9.png"
             alt="Phuket Smart Green Map"
-            referrerPolicy="no-referrer"
-            className="w-full h-full rounded-xl object-cover"
+            className="w-full h-full rounded-[14px] object-cover"
           />
         </div>
         <h2 className="text-lg font-extrabold text-slate-900">
